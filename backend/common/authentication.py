@@ -6,7 +6,7 @@ every existing access token (logout, password change, disable, role downgrade).
 from django.contrib.auth import get_user_model
 from rest_framework import authentication, exceptions
 from rest_framework.permissions import SAFE_METHODS
-from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import UntypedToken
 from rest_framework_simplejwt.utils import get_md5_hash_password
@@ -36,7 +36,9 @@ class DatabaseBackedJWTAuthentication(authentication.BaseAuthentication):
 
         try:
             token = UntypedToken(raw_token)
-        except InvalidToken:
+        except TokenError:
+            # TokenError 是 InvalidToken 的父类：必须捕父类，否则「乱码/签名错/过期」
+            # 三类无效令牌都会漏过去变成 500（2026-11-30 人工验收实测发现）。
             raise exceptions.AuthenticationFailed("登录状态已失效")
 
         user_id = token.payload.get(jwt_settings.USER_ID_CLAIM)

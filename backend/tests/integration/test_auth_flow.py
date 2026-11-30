@@ -217,3 +217,56 @@ def test_password_change_kills_other_devices(make_user):
     refused = device_b.post(REFRESH_URL, {}, format="json", **_csrf(device_b))
     assert refused.status_code == 401
     assert refused.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+@pytest.mark.parametrize(
+    ("label", "token_factory"),
+    [
+        ("乱码", lambda: "not-a-real-token"),
+        ("结构正确但签名错", lambda: _tampered_signature()),
+        ("已过期", lambda: _expired_access()),
+    ],
+)
+def test_invalid_access_token_returns_401_not_500(api_client, label, token_factory):
+    """[INT-AUTH-12][I02-T01] 无效令牌必须 401 信封，不得冒成 500。
+
+    2026-11-30 人工验收实测发现：``UntypedToken`` 解析失败抛的是
+    ``TokenError``，而代码当时只捕 ``InvalidToken``（其子类），
+    导致乱码 / 签名错 / 过期三类令牌全部 500 INTERNAL_ERROR。
+    """
+    response = api_client.get(ME_URL, **_bearer(token_factory()))
+
+    assert response.status_code == 401, response.content
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    assert "INTERNAL_ERROR" not in response.content.decode()
+
+
+def test_access_token_of_deleted_user_returns_401(api_client, make_user):
+    """[INT-AUTH-12] 令牌指向已删除用户时 401，不是 500。"""
+    user = make_user()
+    access = _login(api_client, user.username).json()["data"]["access"]
+    user.delete()
+
+    response = api_client.get(ME_URL, **_bearer(access))
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def _expired_access() -> str:
+    from datetime import timedelta
+
+    from rest_framework_simplejwt.tokens import AccessToken
+
+    token = AccessToken()
+    token.set_exp(lifetime=-timedelta(seconds=10))
+    return str(token)
+
+
+def _tampered_signature() -> str:
+    from rest_framework_simplejwt.tokens import AccessToken
+
+    token = str(AccessToken())
+    head, payload, _ = token.split(".")
+    return f"{head}.{payload}.{'a' * 43}"
+
