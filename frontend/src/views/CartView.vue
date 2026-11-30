@@ -124,6 +124,7 @@ function remove(item: CartItem): Promise<void> | void {
           <strong class="cart-foot__price">¥{{ formatPrice(subtotal) }}</strong>
         </div>
         <RouterLink class="btn btn--ghost" :to="{ name: 'products' }">继续挑选</RouterLink>
+        <RouterLink class="btn" :to="{ name: 'checkout' }">去结算</RouterLink>
       </div>
 
       <p v-if="hasUnavailable" class="notice" style="margin-top: 14px">
@@ -131,7 +132,7 @@ function remove(item: CartItem): Promise<void> | void {
       </p>
 
       <p class="notice" style="margin-top: 14px">
-        结算与下单（I04-T02/T03）尚未开放，本页仅支持购物车维护；此时不会产生任何订单或扣款。
+        结算页可查看服务端报价；下单与库存占用在 I04-T03 开放，报价页不会产生任何订单。
       </p>
     </template>
   </div>

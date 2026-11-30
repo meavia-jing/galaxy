@@ -26,6 +26,7 @@ EXPECTED_PATHS = [
     "/api/v1/banners/",
     "/api/v1/cart-items/",
     "/api/v1/cart/",
+    "/api/v1/checkout/quote/",
     "/health/live/",
     "/health/ready/",
 ]

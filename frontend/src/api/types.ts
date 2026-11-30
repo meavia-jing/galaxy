@@ -131,3 +131,48 @@ export interface CartSummary {
   subtotal: string
   has_unavailable: boolean
 }
+
+/** 报价行，字段与 `orders.serializers.QuoteLineSerializer` 对齐。 */
+export interface QuoteLine {
+  sku_id: string
+  product_id: string
+  product_title: string
+  sku_code: string
+  attributes: Record<string, string>
+  unit_price: string
+  quantity: number
+  line_amount: string
+  available: boolean
+  unavailable_reason: string
+}
+
+/** 报价中的收货地址快照（仅本人在用，不含 user）。 */
+export interface QuoteAddress {
+  id: string
+  recipient: string
+  phone: string
+  province: string
+  city: string
+  district: string
+  detail: string
+  full_address: string
+}
+
+/** `POST /api/v1/checkout/quote/`。金额只读服务端，不读前端计算值。 */
+export interface Quote {
+  items: QuoteLine[]
+  item_count: number
+  subtotal: string
+  discount_amount: string
+  shipping_amount: string
+  payable_amount: string
+  address: QuoteAddress | null
+  can_submit: boolean
+  blocking_reasons: string[]
+}
+
+export interface QuoteRequest {
+  items?: Array<{ sku_id: string; quantity: number }>
+  address_id?: string | null
+  expected_total?: string | null
+}
