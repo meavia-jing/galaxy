@@ -13,6 +13,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // 显式绑定 IPv4：Vite 6 默认 host='localhost' 会只监听 ::1，
+    // 导致冒烟 SMK-01（探 127.0.0.1:5173）和其它工具连不上。
+    host: '127.0.0.1',
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8000',
