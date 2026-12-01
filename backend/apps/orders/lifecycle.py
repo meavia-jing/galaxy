@@ -28,7 +28,8 @@ from rest_framework import status
 from apps.catalog.models import SKU
 from common.exceptions import BusinessError
 
-from .models import Order
+from .events import record_event
+from .models import Order, OrderEvent
 
 # 取消原因最长 120（与 ``Order.cancel_reason`` 的 max_length 一致），超长截断而不是报错。
 REASON_MAX_LENGTH = 120
@@ -101,6 +102,14 @@ def cancel_order(user, order_no: str, *, reason: str = "") -> tuple[Order, bool]
 
         _release_stock(order)
         order.refresh_from_db()
+        # 只有这里（状态确实由本次迁移）才记事件，重复取消不会多出一条。
+        record_event(
+            order,
+            OrderEvent.Type.CANCELLED,
+            from_status=Order.Status.PENDING_PAYMENT,
+            source=OrderEvent.Source.USER,
+            payload={"reason": order.cancel_reason},
+        )
         return order, True
 
 
@@ -141,6 +150,14 @@ def _close_batch(*, now, ids: list[int]) -> int:
             if not _move_out_of_pending(order, to_status=Order.Status.CLOSED, closed_at=now):
                 continue
             _release_stock(order)
+            order.refresh_from_db()
+            record_event(
+                order,
+                OrderEvent.Type.CLOSED,
+                from_status=Order.Status.PENDING_PAYMENT,
+                source=OrderEvent.Source.SYSTEM,
+                payload={"expires_at": None if order.expires_at is None else order.expires_at.isoformat()},
+            )
             closed += 1
     return closed
 

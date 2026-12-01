@@ -203,8 +203,46 @@ export interface Order {
   items: OrderItemSnapshot[]
   created_at: string
   expires_at: string | null
+  cancelled_at: string | null
+  closed_at: string | null
+  cancel_reason: string
   /** 同幂等键重放时为 true，此时不应提示「已创建新订单」。 */
   replayed: boolean
+  /** 取消接口专用：本次是否真的释放了库存（重复取消为 false）。 */
+  stock_released: boolean
+}
+
+/** 订单状态日志一行，字段与 `orders.serializers.OrderEventSerializer` 对齐。 */
+export interface OrderEvent {
+  id: number
+  event_type: 'created' | 'cancelled' | 'closed'
+  event_type_display: string
+  from_status: string
+  to_status: string
+  to_status_display: string
+  source: 'user' | 'system'
+  source_display: string
+  created_at: string
+}
+
+/** `GET /api/v1/orders/<order_no>/`：详情比创建响应多一段状态日志。 */
+export interface OrderDetail extends Order {
+  events: OrderEvent[]
+}
+
+/** `GET /api/v1/orders/` 的列表行。 */
+export interface OrderSummary {
+  id: string
+  order_no: string
+  status: Order['status']
+  status_display: string
+  payable_amount: string
+  item_count: number
+  titles: string[]
+  created_at: string
+  expires_at: string | null
+  cancelled_at: string | null
+  closed_at: string | null
 }
 
 export interface OrderCreateRequest {

@@ -1,21 +1,29 @@
-"""订单视图：报价（T02）、创建订单（T03）与取消订单（T04）。
+"""订单视图：报价（T02）、创建订单（T03）、取消（T04）、列表与详情（T05）。
 
 报价只读、创建订单才落库；两者共用 ``services`` 的价格口径。
 取消只做状态迁移与库存释放，不回填购物车。
+列表与详情只查本人：别人的订单与不存在的订单同样 404，不泄露单号存在性。
 """
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import BusinessError
+from common.pagination import StandardPagination
+
 from .creation import create_order
 from .lifecycle import cancel_order
-from .presenters import order_payload
+from .models import Order
+from .presenters import order_payload, order_summary_payload
 from .serializers import (
     OrderCancelRequestSerializer,
     OrderCreateRequestSerializer,
+    OrderDetailSerializer,
     OrderSerializer,
+    OrderSummarySerializer,
     QuoteRequestSerializer,
     QuoteSerializer,
 )
@@ -108,3 +116,73 @@ class OrderCancelView(APIView):
             request.user, order_no, reason=payload.validated_data.get("reason", "")
         )
         return Response(OrderSerializer(order_payload(order, stock_released=released)).data)
+
+
+class OrderListView(GenericAPIView):
+    """GET /orders/ — 只列出本人订单，按创建时间倒序分页。"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = OrderSummarySerializer
+    pagination_class = StandardPagination
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="status",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description="按状态筛选：pending_payment / cancelled / closed，留空返回全部",
+            )
+        ],
+        responses={200: OrderSummarySerializer(many=True)},
+        summary="订单列表：只返回本人订单，可按状态筛选",
+        description=(
+            "排序固定为创建时间倒序。查询他人订单不可能：过滤条件里带 user，"
+            "不存在「换个 user_id 就能看别人订单」的入口。"
+            "status 传入非法值返回 400 INVALID_ORDER_STATUS。"
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        queryset = Order.objects.filter(user=request.user)
+        wanted = (request.query_params.get("status") or "").strip()
+        if wanted:
+            if wanted not in Order.Status.values:
+                raise BusinessError(
+                    "INVALID_ORDER_STATUS",
+                    f"不支持的订单状态：{wanted}",
+                    status_code=400,
+                    fields={"status": wanted},
+                )
+            queryset = queryset.filter(status=wanted)
+
+        page = self.paginate_queryset(queryset.prefetch_related("items"))
+        rows = [order_summary_payload(order) for order in page]
+        return self.get_paginated_response(OrderSummarySerializer(rows, many=True).data)
+
+
+class OrderDetailView(APIView):
+    """GET /orders/<order_no>/ — 订单详情，含快照与状态日志。"""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: OrderDetailSerializer},
+        summary="订单详情：快照字段 + 状态日志，他人订单返回 404",
+        description=(
+            "详情里的商品标题、规格、单价与收货地址都来自下单当时的快照，"
+            "之后改商品或改地址都不会回溯。events 是按发生顺序排列的状态日志，"
+            "每条带来源（用户操作 / 系统任务）。"
+        ),
+    )
+    def get(self, request: Request, order_no: str) -> Response:
+        order = (
+            Order.objects.filter(user=request.user, order_no=order_no)
+            .prefetch_related("items", "events")
+            .first()
+        )
+        if order is None:
+            raise BusinessError("ORDER_NOT_FOUND", "订单不存在", status_code=404)
+        return Response(
+            OrderDetailSerializer(order_payload(order, with_events=True)).data
+        )

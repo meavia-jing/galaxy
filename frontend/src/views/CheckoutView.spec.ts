@@ -2,15 +2,23 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiRequestError } from '@/api/http'
-import type { Address, Quote, QuoteLine } from '@/api/types'
+import type { Address, Order, Quote, QuoteLine } from '@/api/types'
 
 const mocks = vi.hoisted(() => ({
   fetchAddresses: vi.fn(),
   fetchQuote: vi.fn(),
+  createOrder: vi.fn(),
+  newIdempotencyKey: vi.fn(() => 'key-1'),
 }))
 
 vi.mock('@/api/addresses', () => ({ fetchAddresses: mocks.fetchAddresses }))
-vi.mock('@/api/checkout', () => ({ fetchQuote: mocks.fetchQuote }))
+vi.mock('@/api/checkout', () => ({
+  fetchQuote: mocks.fetchQuote,
+  createOrder: mocks.createOrder,
+  newIdempotencyKey: mocks.newIdempotencyKey,
+}))
+
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import CheckoutView from '@/views/CheckoutView.vue'
 
@@ -64,9 +72,50 @@ function quote(overrides: Partial<Quote> = {}): Quote {
   }
 }
 
+function order(overrides: Partial<Order> = {}): Order {
+  return {
+    id: '1',
+    order_no: '20261201000000ABC123',
+    status: 'pending_payment',
+    status_display: '待支付',
+    subtotal: '198.00',
+    discount_amount: '0.00',
+    shipping_amount: '0.00',
+    payable_amount: '198.00',
+    address: null,
+    items: [],
+    created_at: '2026-12-01T10:00:00Z',
+    expires_at: '2026-12-01T10:30:00Z',
+    cancelled_at: null,
+    closed_at: null,
+    cancel_reason: '',
+    replayed: false,
+    stock_released: false,
+    ...overrides,
+  }
+}
+
 async function mountView() {
-  const wrapper = mount(CheckoutView, { global: { stubs } })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: { template: '<div />' } },
+      { path: '/cart', name: 'cart', component: { template: '<div />' } },
+      { path: '/orders/:orderNo', name: 'order-detail', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  await router.isReady()
+  const wrapper = mount(CheckoutView, {
+    global: { plugins: [router], stubs },
+  })
   await flushPromises()
+  return { wrapper, router }
+}
+
+/** 兼容既有用例：只要 wrapper。 */
+async function mountOnly() {
+  const { wrapper } = await mountView()
   return wrapper
 }
 
@@ -81,6 +130,8 @@ function priceChanged() {
 beforeEach(() => {
   mocks.fetchAddresses.mockReset().mockResolvedValue([address()])
   mocks.fetchQuote.mockReset().mockResolvedValue(quote())
+  mocks.createOrder.mockReset()
+  mocks.newIdempotencyKey.mockReset().mockReturnValue('key-1')
 })
 
 describe('CheckoutView', () => {
@@ -89,7 +140,7 @@ describe('CheckoutView', () => {
     mocks.fetchQuote.mockResolvedValue(
       quote({ subtotal: '168.00', shipping_amount: '12.00', payable_amount: '180.00' }),
     )
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
 
     const summary = wrapper.get('.sum').text()
     expect(summary).toContain('¥168.00')
@@ -104,7 +155,7 @@ describe('CheckoutView', () => {
       address({ id: 'a-2', is_default: false, recipient: '李四' }),
       address({ id: 'a-3', is_default: true, recipient: '王五' }),
     ])
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
 
     expect(mocks.fetchQuote).toHaveBeenCalledWith({ address_id: 'a-3', expected_total: null })
     const checked = wrapper.get('input[type="radio"]:checked')
@@ -117,7 +168,7 @@ describe('CheckoutView', () => {
       address({ id: 'a-1', is_default: true }),
       address({ id: 'a-2', is_default: false, recipient: '李四' }),
     ])
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
 
     await wrapper.findAll('input[type="radio"]')[1].trigger('change')
     await flushPromises()
@@ -131,7 +182,7 @@ describe('CheckoutView', () => {
       .mockRejectedValueOnce(priceChanged())
       .mockResolvedValueOnce(quote({ subtotal: '218.00', payable_amount: '218.00' }))
 
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
     await wrapper.findAll('button').find((btn) => btn.text() === '刷新价格')?.trigger('click')
     await flushPromises()
 
@@ -153,7 +204,7 @@ describe('CheckoutView', () => {
         blocking_reasons: ['「云集蓝牙耳机」库存仅剩 1 件', '请选择收货地址'],
       }),
     )
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
 
     expect(wrapper.get('.notice--warn').text()).toContain('库存仅剩 1 件')
     expect(wrapper.get('.notice--warn').text()).toContain('请选择收货地址')
@@ -161,7 +212,7 @@ describe('CheckoutView', () => {
 
   it('[UNIT-FE-51][I04-T02] 没有地址时给出添加入口而不是空白页', async () => {
     mocks.fetchAddresses.mockResolvedValue([])
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
 
     expect(wrapper.text()).toContain('还没有收货地址')
     expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
@@ -169,12 +220,14 @@ describe('CheckoutView', () => {
     expect(mocks.fetchQuote).toHaveBeenCalledWith({ address_id: null, expected_total: null })
   })
 
-  it('[UNIT-FE-52][I04-T02] 提交订单按钮在 I04-T03 前禁用并说明原因', async () => {
-    const wrapper = await mountView()
+  it('[UNIT-FE-52][I04-T05] 不可提交时提交按钮禁用，can_submit=true 才可点击', async () => {
+    mocks.fetchQuote.mockResolvedValue(
+      quote({ can_submit: false, blocking_reasons: ['请选择收货地址'] }),
+    )
+    const wrapper = await mountOnly()
 
     const submit = wrapper.findAll('button').find((btn) => btn.text() === '提交订单')
     expect(submit?.attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).toContain('I04-T03')
   })
 
   it('[UNIT-FE-53][I04-T02] 报价失败展示错误并可重试', async () => {
@@ -183,11 +236,68 @@ describe('CheckoutView', () => {
       .mockRejectedValueOnce(new ApiRequestError({ code: 'NETWORK_ERROR', message: '报价服务不可用' }))
       .mockResolvedValueOnce(quote())
 
-    const wrapper = await mountView()
+    const wrapper = await mountOnly()
     expect(wrapper.get('.empty').text()).toContain('报价服务不可用')
 
     await wrapper.findAll('button').find((btn) => btn.text() === '重新加载')?.trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.checkout-line')).toHaveLength(1)
+    expect(wrapper.findAll('.quote-line')).toHaveLength(1)
+  })
+
+  it('[UNIT-FE-54][I04-T05] 提交订单带幂等键与服务端金额，成功后跳转订单详情', async () => {
+    mocks.createOrder.mockResolvedValue(order())
+
+    const { wrapper, router } = await mountView()
+    await wrapper.findAll('button').find((btn) => btn.text() === '提交订单')?.trigger('click')
+    await flushPromises()
+
+    // 只传地址与「预期的应付金额」，前端不传任何单价 / 小计。
+    expect(mocks.createOrder).toHaveBeenCalledWith(
+      { address_id: 'a-1', expected_total: '198.00' },
+      'key-1',
+    )
+    expect(router.currentRoute.value.name).toBe('order-detail')
+    expect(router.currentRoute.value.params.orderNo).toBe('20261201000000ABC123')
+    expect(router.currentRoute.value.query.created).toBe('1')
+  })
+
+  it('[UNIT-FE-55][I04-T05] 提交瞬间涨价返回 409：展示新旧金额并要求重新确认', async () => {
+    mocks.newIdempotencyKey.mockReturnValueOnce('key-1').mockReturnValueOnce('key-2')
+    mocks.createOrder.mockRejectedValue(priceChanged())
+    mocks.fetchQuote.mockResolvedValue(quote({ payable_amount: '218.00' }))
+
+    const { wrapper, router } = await mountView()
+    await wrapper.findAll('button').find((btn) => btn.text() === '提交订单')?.trigger('click')
+    await flushPromises()
+
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toContain('¥198.00')
+    expect(alert.text()).toContain('¥218.00')
+    expect(router.currentRoute.value.name).not.toBe('order-detail')
+
+    const submit = () =>
+      wrapper.findAll('button').find((btn) => btn.text() === '提交订单')
+    expect(submit()?.attributes('disabled')).toBeDefined()
+
+    await wrapper.findAll('button').find((btn) => btn.text() === '我已确认新金额')?.trigger('click')
+    await flushPromises()
+    expect(submit()?.attributes('disabled')).toBeUndefined()
+    // 确认的是新金额，属于新的结算意图，必须换幂等键而不是复用旧键。
+    expect(mocks.newIdempotencyKey).toHaveBeenCalledTimes(2)
+  })
+
+  it('[UNIT-FE-56][I04-T05] 提交时商品不可售：提示原因并刷新报价', async () => {
+    mocks.createOrder.mockRejectedValue(
+      new ApiRequestError({ code: 'SKU_UNAVAILABLE', message: '「云集蓝牙耳机」库存仅剩 1 件' }),
+    )
+
+    const { wrapper } = await mountView()
+    const quoteCalls = mocks.fetchQuote.mock.calls.length
+    await wrapper.findAll('button').find((btn) => btn.text() === '提交订单')?.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('库存仅剩 1 件')
+    // 可售状态变了，必须重新拿一次服务端报价，不能让用户对着旧库存再点一次。
+    expect(mocks.fetchQuote.mock.calls.length).toBe(quoteCalls + 1)
   })
 })

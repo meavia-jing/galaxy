@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { fetchAddresses } from '@/api/addresses'
-import { fetchQuote } from '@/api/checkout'
+import { createOrder, fetchQuote, newIdempotencyKey } from '@/api/checkout'
 import { ApiRequestError } from '@/api/http'
 import { formatPrice } from '@/api/types'
 import type { Address, Quote } from '@/api/types'
 import CheckoutAddressPicker from '@/components/CheckoutAddressPicker.vue'
 import CheckoutSummary from '@/components/CheckoutSummary.vue'
+import QuoteLines from '@/components/QuoteLines.vue'
+
+const router = useRouter()
 
 const addresses = ref<Address[]>([])
 const selectedAddressId = ref('')
@@ -21,8 +25,22 @@ const priceChange = ref('')
 /** 409 之后必须先「确认新金额」，避免用户以为看到的就是旧价。 */
 const confirmed = ref(true)
 
+const submitting = ref(false)
+const submitError = ref('')
+
+/**
+ * 幂等键在「一次结算意图」内保持不变：双击、断网重试都会命中同一个键，
+ * 服务端只会生成一张订单。确认新金额或换地址后更换，视为新的意图。
+ */
+const idempotencyKey = ref(newIdempotencyKey())
+
 const canSubmit = computed(
-  () => !!quote.value && quote.value.can_submit && confirmed.value && !quoting.value,
+  () =>
+    !!quote.value &&
+    quote.value.can_submit &&
+    confirmed.value &&
+    !quoting.value &&
+    !submitting.value,
 )
 
 function describe(err: unknown, fallback: string): string {
@@ -93,6 +111,7 @@ async function refresh(): Promise<void> {
 async function changeAddress(): Promise<void> {
   confirmed.value = true
   priceChange.value = ''
+  idempotencyKey.value = newIdempotencyKey()
   quoting.value = true
   quoteError.value = ''
   try {
@@ -107,13 +126,51 @@ async function changeAddress(): Promise<void> {
 function confirmNewPrice(): void {
   priceChange.value = ''
   confirmed.value = true
+  // 确认的是「新金额」，属于新的结算意图，换一个幂等键。
+  idempotencyKey.value = newIdempotencyKey()
 }
 
-function lineLabel(attributes: Record<string, string>): string {
-  const text = Object.entries(attributes || {})
-    .map(([key, value]) => `${key}: ${value}`)
-    .join(' / ')
-  return text || '默认规格'
+/** 提交订单：金额与库存完全由服务端决定，成功后跳到待支付页。 */
+async function submit(): Promise<void> {
+  if (!canSubmit.value) return
+  submitting.value = true
+  submitError.value = ''
+  try {
+    const order = await createOrder(
+      {
+        address_id: selectedAddressId.value || null,
+        expected_total: quote.value?.payable_amount ?? null,
+      },
+      idempotencyKey.value,
+    )
+    await router.push({
+      name: 'order-detail',
+      params: { orderNo: order.order_no },
+      query: { created: '1' },
+    })
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.code === 'PRICE_CHANGED') {
+      // 服务端在提交瞬间又发现涨价：把新价拉回页面并要求重新确认。
+      priceChange.value = describeChange(err)
+      confirmed.value = false
+      try {
+        await loadQuote(null)
+      } catch (inner) {
+        quoteError.value = describe(inner, '最新报价获取失败')
+      }
+    } else if (err instanceof ApiRequestError && err.code === 'SKU_UNAVAILABLE') {
+      submitError.value = describe(err, '商品已不可售，请刷新后重试')
+      try {
+        await loadQuote(null)
+      } catch {
+        // 报价失败不覆盖上面更具体的错误提示
+      }
+    } else {
+      submitError.value = describe(err, '提交订单失败，请稍后重试')
+    }
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -157,18 +214,7 @@ function lineLabel(attributes: Record<string, string>): string {
           <button class="btn btn--ghost" type="button" @click="confirmNewPrice()">我已确认新金额</button>
         </p>
 
-        <ul v-if="quote" class="checkout-lines">
-          <li v-for="line in quote.items" :key="line.sku_id" class="checkout-line">
-            <div>
-              <strong>{{ line.product_title }}</strong>
-              <div class="checkout-line__meta">{{ lineLabel(line.attributes) }} · ×{{ line.quantity }}</div>
-              <div v-if="!line.available" class="error-text checkout-line__meta">
-                {{ line.unavailable_reason }}（不计入小计）
-              </div>
-            </div>
-            <div class="checkout-line__amount">¥{{ formatPrice(line.line_amount) }}</div>
-          </li>
-        </ul>
+        <QuoteLines v-if="quote" :lines="quote.items" />
       </section>
 
       <section v-if="quote" class="panel checkout-block">
@@ -177,13 +223,17 @@ function lineLabel(attributes: Record<string, string>): string {
         <p v-if="!canSubmit && quote.blocking_reasons.length" class="notice notice--warn">
           {{ quote.blocking_reasons.join('；') }}
         </p>
+        <p v-if="submitError" class="error-text checkout-hint" role="alert">{{ submitError }}</p>
 
         <div class="checkout-actions">
           <RouterLink class="btn btn--ghost" :to="{ name: 'cart' }">返回购物车</RouterLink>
-          <button class="btn" type="button" disabled>提交订单</button>
+          <button class="btn" type="button" :disabled="!canSubmit" @click="submit()">
+            {{ submitting ? '提交中…' : '提交订单' }}
+          </button>
         </div>
         <p class="checkout-hint">
-          下单与库存占用将在 I04-T03 开放；本页只做报价，不产生订单，也不锁定库存。
+          提交后生成为「待支付」订单并锁定库存，30 分钟内未支付会自动关闭。
+          本站为模拟支付，不接入任何真实支付渠道。
         </p>
       </section>
     </template>
@@ -217,40 +267,6 @@ function lineLabel(attributes: Record<string, string>): string {
   margin: 10px 0 0;
   font-size: 13px;
   color: var(--muted);
-}
-
-.checkout-lines {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 10px;
-}
-
-.checkout-line {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line, #eceff5);
-  font-size: 14px;
-}
-
-.checkout-line:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.checkout-line__meta {
-  font-size: 12.5px;
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-.checkout-line__amount {
-  white-space: nowrap;
-  font-weight: 600;
 }
 
 .notice--warn {

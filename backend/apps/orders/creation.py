@@ -26,7 +26,8 @@ from apps.cart.models import CartItem
 from common.exceptions import BusinessError
 
 from .constants import PAYMENT_TTL
-from .models import Order, OrderItem
+from .events import record_event
+from .models import Order, OrderEvent, OrderItem
 from .services import (
     DISCOUNT_AMOUNT,
     SHIPPING_AMOUNT,
@@ -207,6 +208,15 @@ def _create_locked(user, *, items, address_id, expected_total, key, fingerprint)
     # 行锁已持有，这里做原子加；不用 ``sku.save()`` 是为了不覆盖别人刚写的字段。
     for sku, quantity, _ in resolved:
         SKU.objects.filter(pk=sku.pk).update(stock_reserved=F("stock_reserved") + quantity)
+
+    # 与订单同一个事务：订单回滚则事件一起回滚，不会留下孤立的创建日志。
+    record_event(
+        order,
+        OrderEvent.Type.CREATED,
+        from_status="",
+        source=OrderEvent.Source.USER,
+        payload={"item_count": sum(quantity for _, quantity, _ in resolved)},
+    )
 
     if items is None:
         # 只清「已下单的那几行」，未勾选的商品留在购物车里。

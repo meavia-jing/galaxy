@@ -49,6 +49,19 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('@/views/OrdersView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/orders/:orderNo',
+      name: 'order-detail',
+      component: () => import('@/views/OrderDetailView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/account/addresses',
       name: 'addresses',
       component: () => import('@/views/AddressesView.vue'),

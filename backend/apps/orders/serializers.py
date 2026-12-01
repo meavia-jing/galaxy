@@ -114,3 +114,39 @@ class OrderCancelRequestSerializer(serializers.Serializer):
     reason = serializers.CharField(
         required=False, allow_blank=True, max_length=120, default=""
     )
+
+
+class OrderEventSerializer(serializers.Serializer):
+    """状态日志一行：谁在什么时候把订单从哪个状态推到哪个状态。"""
+
+    id = serializers.IntegerField()
+    event_type = serializers.CharField()
+    event_type_display = serializers.CharField()
+    from_status = serializers.CharField()
+    to_status = serializers.CharField()
+    to_status_display = serializers.CharField()
+    source = serializers.CharField()
+    source_display = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class OrderSummarySerializer(serializers.Serializer):
+    """``GET /orders/`` 的列表行；``titles`` 只取前三件商品，足够辨认订单。"""
+
+    id = serializers.CharField()
+    order_no = serializers.CharField()
+    status = serializers.CharField()
+    status_display = serializers.CharField()
+    payable_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    item_count = serializers.IntegerField()
+    titles = serializers.ListField(child=serializers.CharField())
+    created_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField(allow_null=True)
+    cancelled_at = serializers.DateTimeField(allow_null=True)
+    closed_at = serializers.DateTimeField(allow_null=True)
+
+
+class OrderDetailSerializer(OrderSerializer):
+    """``GET /orders/<order_no>/``：详情比创建响应多一段状态日志。"""
+
+    events = OrderEventSerializer(many=True)

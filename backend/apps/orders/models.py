@@ -118,3 +118,51 @@ class OrderItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.order_id}:{self.sku_code} x{self.quantity}"
+
+
+class OrderEvent(models.Model):
+    """订单状态日志 / 事件基础（I04-T05）。
+
+    三件事同时成立才算合格的事件表：
+
+    1. **随事务落库**：写事件的地方（创建、取消、关闭）都在原事务里，订单回滚事件一起回滚，
+       不会出现「订单没建成却有创建事件」；
+    2. **``event_key`` 唯一**：键由「订单号 + 事件类型」确定性推导，重复执行（重试、双进程扫批）
+       撞到唯一约束会整笔回滚，从库里长不出第二条同一事件；
+    3. **可审计**：记下迁移前后的状态与来源（``user`` / ``system``），出问题能还原「谁在什么时候
+       把单从哪个状态推到哪个状态」。
+
+    本期只落库，不投递：真正的通知消费者（I07）直接读这张表，不需要再补消息队列。
+    """
+
+    class Type(models.TextChoices):
+        CREATED = "created", "创建订单"
+        CANCELLED = "cancelled", "用户取消"
+        CLOSED = "closed", "超时关闭"
+
+    class Source(models.TextChoices):
+        USER = "user", "用户操作"
+        SYSTEM = "system", "系统任务"
+
+    order = models.ForeignKey(
+        Order, on_delete=models.CASCADE, related_name="events", verbose_name="订单"
+    )
+    event_key = models.CharField("事件键", max_length=96, unique=True)
+    event_type = models.CharField("事件类型", max_length=20, choices=Type.choices)
+    from_status = models.CharField("原状态", max_length=20, blank=True, default="")
+    to_status = models.CharField("新状态", max_length=20, blank=True, default="")
+    source = models.CharField(
+        "来源", max_length=16, choices=Source.choices, default=Source.SYSTEM
+    )
+    payload = models.JSONField("附加信息", default=dict, blank=True)
+    created_at = models.DateTimeField("发生时间", auto_now_add=True)
+
+    class Meta:
+        db_table = "orders_order_event"
+        verbose_name = "订单事件"
+        verbose_name_plural = "订单事件"
+        ordering = ["id"]
+        indexes = [models.Index(fields=["order", "id"], name="order_event_order_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.event_key}:{self.from_status}->{self.to_status}"

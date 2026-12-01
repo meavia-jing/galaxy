@@ -29,6 +29,7 @@ async function handleLogout() {
         <RouterLink to="/">首页</RouterLink>
         <RouterLink to="/products">全部商品</RouterLink>
         <RouterLink to="/cart">购物车</RouterLink>
+        <RouterLink to="/orders">我的订单</RouterLink>
         <RouterLink to="/pages/help">帮助中心</RouterLink>
       </nav>
 
