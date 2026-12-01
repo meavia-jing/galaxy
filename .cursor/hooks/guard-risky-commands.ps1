@@ -67,6 +67,8 @@ if ([string]::IsNullOrWhiteSpace($command)) { Out-Allow }
 #
 # 受保护的「目录根」：仓库根、用户目录（其子路径不受保护）
 $ROOT = '(D:\\myProject\\?|C:\\Users(\\[^\\\s"'']+)?\\?)'
+# 用户目录下这几个「数据目录」整删同样不可接受（临时目录/AppData 不在其中，避免误伤日常清理）
+$USERDATA = '(C:\\Users\\[^\\\s"'']+\\(Documents|Desktop|Downloads|Pictures|Videos|Music|OneDrive)\b|\$HOME\b)'
 # 命令位前缀：行首，或 ; && || 管道 换行之后
 $CMD = '(^|[;&|]+|\r?\n)\s*'
 
@@ -111,11 +113,18 @@ $rules = @(
         reason = '删除 .git 或 .env 不可恢复'
     },
     @{
+        # 用户目录下的文档/桌面/下载等数据目录，整删也不可接受（顺序无关）
+        regex  = $CMD + 'Remove-Item\b[^\r\n;|]*' + $USERDATA
+        reason = '删除用户数据目录（文档/桌面/下载等）不可恢复'
+    },
+    @{
         regex  = $CMD + 'rm\s+-[a-zA-Z]*r[a-zA-Z]*f?\s+(/|~|\$HOME)(\s|$)'
         reason = 'rm -rf 到根目录或用户目录不可恢复'
     },
     @{
-        regex  = $CMD + '(DROP\s+DATABASE|manage\.py\s+flush)\b'
+        # 这两个片段常出现在命令中间（`mysql -e "DROP DATABASE ..."`、`python manage.py flush`），
+        # 因此 **不锚命令位**：它们是数据库层破坏，误伤面（提交信息里提到这两个词）小于漏拦面。
+        regex  = '\b(DROP\s+DATABASE|manage\.py\s+flush)\b'
         reason = '删库或清空数据不可恢复，需先备份并由本人执行'
     }
 )
