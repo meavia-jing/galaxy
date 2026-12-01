@@ -1,0 +1,63 @@
+{
+  "mode": "commit",
+  "started_at": "2026-12-01 16:23:34",
+  "seconds": 85.0,
+  "min_coverage": 86.2,
+  "exit_code": 0,
+  "steps": [
+    {
+      "name": "冒烟 14 项",
+      "ok": true,
+      "seconds": 5.0,
+      "detail": "14/14 通过"
+    },
+    {
+      "name": "pytest（含覆盖率）",
+      "ok": true,
+      "seconds": 21.0,
+      "detail": "179 passed / 覆盖率 87.6%"
+    },
+    {
+      "name": "覆盖率门槛",
+      "ok": true,
+      "seconds": 0.0,
+      "detail": "87.6% ≥ 86.2%"
+    },
+    {
+      "name": "Vitest",
+      "ok": true,
+      "seconds": 11.2,
+      "detail": "83 条通过"
+    },
+    {
+      "name": "typecheck",
+      "ok": true,
+      "seconds": 4.9,
+      "detail": "无类型错误"
+    },
+    {
+      "name": "spectacular --validate",
+      "ok": true,
+      "seconds": 3.3,
+      "detail": "0 错误 0 警告"
+    },
+    {
+      "name": "makemigrations --check",
+      "ok": true,
+      "seconds": 2.7,
+      "detail": "No changes detected"
+    },
+    {
+      "name": "count-progress --check",
+      "ok": true,
+      "seconds": 0.2,
+      "detail": "计划文档与统计一致"
+    },
+    {
+      "name": "Playwright E2E",
+      "ok": true,
+      "seconds": 36.5,
+      "detail": "10 条通过"
+    }
+  ]
+}
