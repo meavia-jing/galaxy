@@ -56,6 +56,7 @@ def order_payload(
         "items": items,
         "created_at": order.created_at,
         "expires_at": order.expires_at,
+        "paid_at": order.paid_at,
         "cancelled_at": order.cancelled_at,
         "closed_at": order.closed_at,
         "cancel_reason": order.cancel_reason,

@@ -124,10 +124,12 @@ def test_int_order_25_list_filters_by_status_and_rejects_unknown(auth_client, sk
     cancelled_rows = auth_client.get(LIST_URL, {"status": "cancelled"}).data
     assert [row["order_no"] for row in cancelled_rows["items"]] == [dropped["order_no"]]
 
-    bad = auth_client.get(LIST_URL, {"status": "paid"})
+    # 注：I05 引入 paid/shipped/completed 后，"paid" 已是合法状态，故这里改用真正的
+    # 未知值 "refunded"（本系统不做退款）来验证「非法状态必须 400 而不是静默空列表」。
+    bad = auth_client.get(LIST_URL, {"status": "refunded"})
     assert bad.status_code == 400
     assert bad.data["error"]["code"] == "INVALID_ORDER_STATUS"
-    assert bad.data["error"]["fields"]["status"] == "paid"
+    assert bad.data["error"]["fields"]["status"] == "refunded"
 
 
 def test_int_order_26_detail_returns_snapshot_and_events(auth_client, sku, address):

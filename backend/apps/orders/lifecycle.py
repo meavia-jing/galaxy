@@ -35,29 +35,64 @@ from .models import Order, OrderEvent
 REASON_MAX_LENGTH = 120
 
 
+def _order_stock_totals(order: Order) -> dict[int, int]:
+    """按 SKU 汇总订单件数；SKU 已删除（``SET_NULL``）的行没有可动库存，跳过。"""
+    totals: dict[int, int] = {}
+    for sku_id, quantity in order.items.values_list("sku_id", "quantity"):
+        if sku_id is None:
+            continue
+        totals[sku_id] = totals.get(sku_id, 0) + int(quantity)
+    return totals
+
+
+def _lock_skus(pks: list[int]) -> None:
+    """按主键升序锁 SKU：与下单事务同一顺序，避免交叉加锁死锁。"""
+    if pks:
+        list(SKU.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
+
+
 def _release_stock(order: Order) -> None:
-    """按订单项把占用还回去。
+    """按订单项把占用还回去（取消 / 超时）。
 
     调用方必须已经用条件更新把订单从 ``pending_payment`` 迁出——本函数不做
     「是否该释放」的判断，只负责正确地加回去，避免出现两处各自判断的漏洞。
     """
-    totals: dict[int, int] = {}
-    for sku_id, quantity in order.items.values_list("sku_id", "quantity"):
-        if sku_id is None:
-            # SKU 已被删除（``SET_NULL`` 保住历史行），没有可释放的对象。
-            continue
-        totals[sku_id] = totals.get(sku_id, 0) + int(quantity)
+    totals = _order_stock_totals(order)
 
     pks = sorted(totals)
     if not pks:
         return
-    # 与 ``creation.py`` 相同的加锁顺序（主键升序），避免与下单事务交叉死锁。
-    list(SKU.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
+    _lock_skus(pks)
     for pk in pks:
         SKU.objects.filter(pk=pk).update(
             stock_reserved=Greatest(
                 F("stock_reserved") - Value(totals[pk]), Value(0), output_field=IntegerField()
             )
+        )
+
+
+def consume_stock(order: Order) -> None:
+    """支付成功：占用转出库，``stock_total`` 与 ``stock_reserved`` **同时**减。
+
+    与 :func:`_release_stock` 的关键区别：取消/超时只减 reserved（货还在库房），
+    支付成功必须把 total 也减掉，否则总量虚高，下一次下单会把它当真实可售卖出去。
+
+    调用方必须已持有订单行锁、且已把状态从 ``pending_payment`` 迁到 ``paid``。
+    """
+    totals = _order_stock_totals(order)
+
+    pks = sorted(totals)
+    if not pks:
+        return
+    _lock_skus(pks)
+    for pk in pks:
+        SKU.objects.filter(pk=pk).update(
+            stock_reserved=Greatest(
+                F("stock_reserved") - Value(totals[pk]), Value(0), output_field=IntegerField()
+            ),
+            stock_total=Greatest(
+                F("stock_total") - Value(totals[pk]), Value(0), output_field=IntegerField()
+            ),
         )
 
 
@@ -137,6 +172,35 @@ def count_expired_orders(*, now=None) -> int:
     ).count()
 
 
+def close_if_expired(order: Order, *, now=None, trigger: str = "scheduler") -> bool:
+    """把「已过支付时限」的待支付订单关闭并释放库存；返回是否由本次调用关闭。
+
+    调用方必须**已持有该订单的行锁**（:func:`_close_batch` 与支付路径都满足）。
+    这是「到期即不可支付」的落地方式：即使定时任务没跑，支付请求也会就地关闭，
+    而不是让用户钻到 30 分钟之后的空档把单付掉。
+    """
+    moment = now or timezone.now()
+    if order.status != Order.Status.PENDING_PAYMENT:
+        return False
+    if order.expires_at is None or order.expires_at > moment:
+        return False
+    if not _move_out_of_pending(order, to_status=Order.Status.CLOSED, closed_at=moment):
+        return False
+    _release_stock(order)
+    order.refresh_from_db()
+    record_event(
+        order,
+        OrderEvent.Type.CLOSED,
+        from_status=Order.Status.PENDING_PAYMENT,
+        source=OrderEvent.Source.SYSTEM,
+        payload={
+            "expires_at": None if order.expires_at is None else order.expires_at.isoformat(),
+            "trigger": trigger,
+        },
+    )
+    return True
+
+
 def _close_batch(*, now, ids: list[int]) -> int:
     """关闭一批订单；抢不到行锁的（别的进程正在处理）直接跳过。"""
     closed = 0
@@ -147,18 +211,8 @@ def _close_batch(*, now, ids: list[int]) -> int:
             .order_by("pk")
         )
         for order in locked:
-            if not _move_out_of_pending(order, to_status=Order.Status.CLOSED, closed_at=now):
-                continue
-            _release_stock(order)
-            order.refresh_from_db()
-            record_event(
-                order,
-                OrderEvent.Type.CLOSED,
-                from_status=Order.Status.PENDING_PAYMENT,
-                source=OrderEvent.Source.SYSTEM,
-                payload={"expires_at": None if order.expires_at is None else order.expires_at.isoformat()},
-            )
-            closed += 1
+            if close_if_expired(order, now=now):
+                closed += 1
     return closed
 
 

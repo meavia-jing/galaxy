@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.cart",
     "apps.cms",
     "apps.orders",
+    "apps.payments",
     "apps.core",
 ]
 

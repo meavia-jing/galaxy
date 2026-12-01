@@ -101,6 +101,7 @@ class OrderSerializer(serializers.Serializer):
     items = OrderItemSerializer(many=True)
     created_at = serializers.DateTimeField()
     expires_at = serializers.DateTimeField(allow_null=True)
+    paid_at = serializers.DateTimeField(allow_null=True, required=False)
     cancelled_at = serializers.DateTimeField(allow_null=True)
     closed_at = serializers.DateTimeField(allow_null=True)
     cancel_reason = serializers.CharField(required=False)

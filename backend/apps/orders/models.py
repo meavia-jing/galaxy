@@ -27,6 +27,7 @@ def generate_order_no() -> str:
 class Order(models.Model):
     class Status(models.TextChoices):
         PENDING_PAYMENT = "pending_payment", "待支付"
+        PAID = "paid", "已支付"
         CANCELLED = "cancelled", "已取消"
         CLOSED = "closed", "已关闭"
 
@@ -59,6 +60,7 @@ class Order(models.Model):
     request_fingerprint = models.CharField("请求指纹", max_length=64, blank=True, default="")
 
     expires_at = models.DateTimeField("支付截止时间", null=True, blank=True)
+    paid_at = models.DateTimeField("支付时间", null=True, blank=True)
     cancel_reason = models.CharField("取消原因", max_length=120, blank=True, default="")
     cancelled_at = models.DateTimeField("取消时间", null=True, blank=True)
     closed_at = models.DateTimeField("关闭时间", null=True, blank=True)
@@ -137,6 +139,7 @@ class OrderEvent(models.Model):
 
     class Type(models.TextChoices):
         CREATED = "created", "创建订单"
+        PAID = "paid", "支付成功"
         CANCELLED = "cancelled", "用户取消"
         CLOSED = "closed", "超时关闭"
 
