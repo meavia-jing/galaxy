@@ -176,3 +176,40 @@ export interface QuoteRequest {
   address_id?: string | null
   expected_total?: string | null
 }
+
+/** 订单项快照：下单当时的标题/规格/单价，改商品不回溯。 */
+export interface OrderItemSnapshot {
+  id: number
+  sku_id: string | null
+  product_title: string
+  sku_code: string
+  attributes: Record<string, string>
+  unit_price: string
+  quantity: number
+  line_amount: string
+}
+
+/** `POST /api/v1/checkout/orders/` 的响应；金额与地址均来自下单当时的快照。 */
+export interface Order {
+  id: string
+  order_no: string
+  status: 'pending_payment' | 'cancelled' | 'closed'
+  status_display: string
+  subtotal: string
+  discount_amount: string
+  shipping_amount: string
+  payable_amount: string
+  address: QuoteAddress | null
+  items: OrderItemSnapshot[]
+  created_at: string
+  expires_at: string | null
+  /** 同幂等键重放时为 true，此时不应提示「已创建新订单」。 */
+  replayed: boolean
+}
+
+export interface OrderCreateRequest {
+  items?: Array<{ sku_id: string; quantity: number }>
+  address_id?: string | null
+  expected_total?: string | null
+  idempotency_key?: string
+}

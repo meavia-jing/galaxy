@@ -56,3 +56,49 @@ class QuoteSerializer(serializers.Serializer):
     address = QuoteAddressSerializer(allow_null=True)
     can_submit = serializers.BooleanField()
     blocking_reasons = serializers.ListField(child=serializers.CharField())
+
+
+class OrderCreateRequestSerializer(serializers.Serializer):
+    """``POST /checkout/orders/`` 的请求体。
+
+    ``items`` 省略时取购物车勾选项；``expected_total`` 与服务端重算不一致则 409；
+    ``idempotency_key`` 也可以放在 ``Idempotency-Key`` 请求头里（头优先）。
+    """
+
+    items = QuoteLineInputSerializer(many=True, required=False, allow_empty=False)
+    address_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    expected_total = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    idempotency_key = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, max_length=64
+    )
+
+
+class OrderItemSerializer(serializers.Serializer):
+    """订单项只输出快照字段，不回读商品当前信息。"""
+
+    id = serializers.IntegerField()
+    sku_id = serializers.CharField(allow_null=True)
+    product_title = serializers.CharField()
+    sku_code = serializers.CharField()
+    attributes = serializers.DictField()
+    unit_price = serializers.DecimalField(max_digits=12, decimal_places=2)
+    quantity = serializers.IntegerField()
+    line_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+
+class OrderSerializer(serializers.Serializer):
+    """订单详情：金额、地址快照与订单项都来自下单当时的副本。"""
+
+    id = serializers.CharField()
+    order_no = serializers.CharField()
+    status = serializers.CharField()
+    status_display = serializers.CharField()
+    subtotal = serializers.DecimalField(max_digits=12, decimal_places=2)
+    discount_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    shipping_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    payable_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    address = serializers.DictField(allow_null=True)
+    items = OrderItemSerializer(many=True)
+    created_at = serializers.DateTimeField()
+    expires_at = serializers.DateTimeField(allow_null=True)
+    replayed = serializers.BooleanField(required=False, default=False)
