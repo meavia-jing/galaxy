@@ -158,3 +158,38 @@ def test_int_order_12_same_key_twenty_concurrent_creates_one_order():
     assert Order.objects.filter(user=user).count() == 1
     sku.refresh_from_db()
     assert sku.stock_reserved == 3
+
+
+def test_int_order_23_two_sweepers_close_each_order_exactly_once():
+    """[INT-ORDER-23][I04-T04] 两个清理进程并发扫同一批过期订单：每单只关闭一次、只释放一次。"""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.orders.creation import create_order
+    from apps.orders.lifecycle import close_expired_orders
+
+    user, address, sku = make_fixtures(10)
+    for index in range(5):
+        create_order(
+            user,
+            items=[{"sku_id": str(sku.pk), "quantity": 1}],
+            address_id=str(address.pk),
+            idempotency_key=f"sweep-{index}",
+        )
+    sku.refresh_from_db()
+    assert sku.stock_reserved == 5
+    Order.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+
+    results = run_concurrently([close_expired_orders, close_expired_orders])
+
+    errors = [value for status, value in results if status == "error"]
+    closed = [value for status, value in results if status == "ok"]
+
+    assert not errors, errors
+    # 两个进程加起来恰好关闭 5 单：抢不到行锁的那个直接跳过，不会重复计数
+    assert sum(closed) == 5, closed
+    assert Order.objects.filter(status=Order.Status.CLOSED).count() == 5
+    assert Order.objects.filter(status=Order.Status.PENDING_PAYMENT).count() == 0
+    sku.refresh_from_db()
+    assert sku.stock_reserved == 0

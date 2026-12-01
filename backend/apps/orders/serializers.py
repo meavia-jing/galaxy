@@ -101,4 +101,16 @@ class OrderSerializer(serializers.Serializer):
     items = OrderItemSerializer(many=True)
     created_at = serializers.DateTimeField()
     expires_at = serializers.DateTimeField(allow_null=True)
+    cancelled_at = serializers.DateTimeField(allow_null=True)
+    closed_at = serializers.DateTimeField(allow_null=True)
+    cancel_reason = serializers.CharField(required=False)
     replayed = serializers.BooleanField(required=False, default=False)
+    stock_released = serializers.BooleanField(required=False, default=False)
+
+
+class OrderCancelRequestSerializer(serializers.Serializer):
+    """``POST /orders/<order_no>/cancel/`` 的请求体；原因只做留痕，不影响状态机。"""
+
+    reason = serializers.CharField(
+        required=False, allow_blank=True, max_length=120, default=""
+    )

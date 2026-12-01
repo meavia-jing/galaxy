@@ -1,0 +1,169 @@
+"""订单状态流转（I04-T04）：用户取消与超时关闭。
+
+两条状态边都从 ``pending_payment`` 出发：
+
+* ``pending_payment -> cancelled``：用户主动取消（:func:`cancel_order`）；
+* ``pending_payment -> closed``：超过支付时限，由定时任务关闭（:func:`close_expired_orders`）。
+
+两条边都必须做同一件危险的事——**把占用的库存还回去**。还两次就等于凭空多出
+库存，而且会被下一次下单当成真实可用量卖出去。所以「只释放一次」不是优化，
+是正确性要求，靠三层叠加保证：
+
+1. 状态条件是更新语句的一部分：``filter(pk=..., status=pending_payment).update(...)``，
+   受影响行数为 0 就说明别人已经迁出，本次**不得**释放；
+2. 整个动作在一个事务里，且先锁订单行；
+3. 定时任务用 ``skip_locked``，两个进程同时跑时抢不到同一单。
+
+为什么释放写成 ``Greatest(F - N, 0)``：SKU 上有 ``stock_reserved <= stock_total``
+的 CHECK，正常路径不会为负；但历史数据被手工改坏时，不该让清理任务整批失败。
+"""
+from __future__ import annotations
+
+from django.db import transaction
+from django.db.models import F, IntegerField, Value
+from django.db.models.functions import Greatest
+from django.utils import timezone
+from rest_framework import status
+
+from apps.catalog.models import SKU
+from common.exceptions import BusinessError
+
+from .models import Order
+
+# 取消原因最长 120（与 ``Order.cancel_reason`` 的 max_length 一致），超长截断而不是报错。
+REASON_MAX_LENGTH = 120
+
+
+def _release_stock(order: Order) -> None:
+    """按订单项把占用还回去。
+
+    调用方必须已经用条件更新把订单从 ``pending_payment`` 迁出——本函数不做
+    「是否该释放」的判断，只负责正确地加回去，避免出现两处各自判断的漏洞。
+    """
+    totals: dict[int, int] = {}
+    for sku_id, quantity in order.items.values_list("sku_id", "quantity"):
+        if sku_id is None:
+            # SKU 已被删除（``SET_NULL`` 保住历史行），没有可释放的对象。
+            continue
+        totals[sku_id] = totals.get(sku_id, 0) + int(quantity)
+
+    pks = sorted(totals)
+    if not pks:
+        return
+    # 与 ``creation.py`` 相同的加锁顺序（主键升序），避免与下单事务交叉死锁。
+    list(SKU.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
+    for pk in pks:
+        SKU.objects.filter(pk=pk).update(
+            stock_reserved=Greatest(
+                F("stock_reserved") - Value(totals[pk]), Value(0), output_field=IntegerField()
+            )
+        )
+
+
+def _move_out_of_pending(order: Order, *, to_status: str, **fields) -> bool:
+    """把订单从 ``pending_payment`` 原子迁出；返回是否由本次调用完成迁移。"""
+    updated = Order.objects.filter(pk=order.pk, status=Order.Status.PENDING_PAYMENT).update(
+        status=to_status, **fields
+    )
+    return updated == 1
+
+
+def cancel_order(user, order_no: str, *, reason: str = "") -> tuple[Order, bool]:
+    """用户取消待支付订单，返回 ``(订单, 本次是否真的释放了库存)``。
+
+    重复取消是幂等的：第二次返回同一订单、``False``，库存不会被还第二次。
+    已关闭（超时）的订单不能取消——它已经不是「等待支付」的状态了。
+    """
+    with transaction.atomic():
+        order = Order.objects.select_for_update().filter(user=user, order_no=order_no).first()
+        if order is None:
+            # 别人的订单与不存在的订单同样 404：不泄露「这个单号存在但不属于你」。
+            raise BusinessError("ORDER_NOT_FOUND", "订单不存在", status.HTTP_404_NOT_FOUND)
+        if order.status == Order.Status.CANCELLED:
+            return order, False
+        if order.status != Order.Status.PENDING_PAYMENT:
+            raise BusinessError(
+                "ORDER_NOT_CANCELLABLE",
+                f"订单当前状态为「{order.get_status_display()}」，无法取消",
+                status.HTTP_409_CONFLICT,
+            )
+
+        moved = _move_out_of_pending(
+            order,
+            to_status=Order.Status.CANCELLED,
+            cancelled_at=timezone.now(),
+            cancel_reason=(reason or "")[:REASON_MAX_LENGTH],
+        )
+        if not moved:
+            # 拿到行锁后仍被别人改掉（理论上不会），按已处理对待，绝不重复释放。
+            order.refresh_from_db()
+            return order, False
+
+        _release_stock(order)
+        order.refresh_from_db()
+        return order, True
+
+
+def expired_order_ids(*, now=None, limit: int = 100) -> list[int]:
+    """查出已过期但仍是待支付的订单主键（不加锁，用于 ``--dry-run`` 与取批次）。"""
+    moment = now or timezone.now()
+    return list(
+        Order.objects.filter(
+            status=Order.Status.PENDING_PAYMENT,
+            expires_at__isnull=False,
+            expires_at__lte=moment,
+        )
+        .order_by("expires_at", "pk")
+        .values_list("pk", flat=True)[:limit]
+    )
+
+
+def count_expired_orders(*, now=None) -> int:
+    """统计待关闭的订单数，不修改任何数据。"""
+    moment = now or timezone.now()
+    return Order.objects.filter(
+        status=Order.Status.PENDING_PAYMENT,
+        expires_at__isnull=False,
+        expires_at__lte=moment,
+    ).count()
+
+
+def _close_batch(*, now, ids: list[int]) -> int:
+    """关闭一批订单；抢不到行锁的（别的进程正在处理）直接跳过。"""
+    closed = 0
+    with transaction.atomic():
+        locked = (
+            Order.objects.select_for_update(skip_locked=True)
+            .filter(pk__in=ids, status=Order.Status.PENDING_PAYMENT)
+            .order_by("pk")
+        )
+        for order in locked:
+            if not _move_out_of_pending(order, to_status=Order.Status.CLOSED, closed_at=now):
+                continue
+            _release_stock(order)
+            closed += 1
+    return closed
+
+
+def close_expired_orders(*, now=None, batch_size: int = 100, max_batches: int = 50) -> int:
+    """关闭所有已过支付时限的待支付订单，返回本次真正关闭的单数。
+
+    「进程重启后继续清理」是天然的：判断依据是库里的 ``expires_at``，不是内存计时器，
+    新进程起来读到的就是同一批待办。分批提交而不是一个大事务，避免长时间持锁。
+    """
+    if batch_size <= 0:
+        raise ValueError("batch_size 必须为正整数")
+    moment = now or timezone.now()
+    total = 0
+    for _ in range(max_batches):
+        ids = expired_order_ids(now=moment, limit=batch_size)
+        if not ids:
+            break
+        closed = _close_batch(now=moment, ids=ids)
+        total += closed
+        if len(ids) < batch_size:
+            break
+        if closed == 0:
+            # 整批都没抢到：说明有别的进程正在处理，本轮到此为止，别空转。
+            break
+    return total

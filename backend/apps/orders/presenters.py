@@ -5,7 +5,7 @@ from __future__ import annotations
 from .models import Order
 
 
-def order_payload(order: Order, *, replayed: bool = False) -> dict:
+def order_payload(order: Order, *, replayed: bool = False, stock_released: bool = False) -> dict:
     items = [
         {
             "id": item.pk,
@@ -32,5 +32,9 @@ def order_payload(order: Order, *, replayed: bool = False) -> dict:
         "items": items,
         "created_at": order.created_at,
         "expires_at": order.expires_at,
+        "cancelled_at": order.cancelled_at,
+        "closed_at": order.closed_at,
+        "cancel_reason": order.cancel_reason,
         "replayed": replayed,
+        "stock_released": stock_released,
     }
