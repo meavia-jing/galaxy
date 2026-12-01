@@ -131,8 +131,12 @@ export async function apiGet<T>(url: string, params?: Record<string, unknown>): 
   return unwrap<T>(response.data)
 }
 
-export async function apiPost<T>(url: string, body?: unknown): Promise<T> {
-  const response = await http.post(url, body ?? {})
+export async function apiPost<T>(
+  url: string,
+  body?: unknown,
+  headers?: Record<string, string>,
+): Promise<T> {
+  const response = await http.post(url, body ?? {}, { headers })
   return unwrap<T>(response.data)
 }
 

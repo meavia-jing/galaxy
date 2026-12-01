@@ -12,6 +12,9 @@ type Filter = '' | Order['status']
 const FILTERS: Array<{ value: Filter; label: string }> = [
   { value: '', label: '全部' },
   { value: 'pending_payment', label: '待支付' },
+  { value: 'paid', label: '已支付' },
+  { value: 'shipped', label: '已发货' },
+  { value: 'completed', label: '已完成' },
   { value: 'cancelled', label: '已取消' },
   { value: 'closed', label: '已关闭' },
 ]
@@ -188,6 +191,21 @@ onMounted(load)
   border-radius: 999px;
   background: #eef2ff;
   color: var(--brand);
+}
+
+.order-row__status--paid {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.order-row__status--shipped {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.order-row__status--completed {
+  background: #f0fdf4;
+  color: #15803d;
 }
 
 .order-row__status--cancelled,

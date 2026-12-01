@@ -42,14 +42,14 @@ test.describe('结算下单链路', () => {
       await expect(submit).toBeEnabled()
       await submit.click()
 
-      // 落库成功 → 待支付页。支付在 I04 未开放，页面必须说清楚不扣款。
+      // 落库成功 → 待支付页。模拟支付不接真实渠道，页面必须说清楚不采集卡信息、不扣款。
       await expect(page).toHaveURL(/\/orders\/\d{14}[0-9A-Z]{6}(\?.*)?$/)
       orderNo = page.url().split('/orders/')[1].split('?')[0]
       await expect(page.getByRole('heading', { name: '订单详情' })).toBeVisible()
       await expect(page.getByText('订单已创建，库存已为你锁定')).toBeVisible()
       const notice = page.locator('[role="note"]')
-      await expect(notice).toContainText('支付功能未开放')
-      await expect(notice).toContainText('不会产生任何扣款')
+      await expect(notice).toContainText('模拟支付，不发生资金交易')
+      await expect(notice).toContainText('不采集银行卡信息')
 
       // 取消：状态改为已取消，并提示库存已释放，取消入口消失。
       await page.getByRole('button', { name: '取消订单' }).click()

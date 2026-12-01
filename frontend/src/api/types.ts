@@ -189,11 +189,26 @@ export interface OrderItemSnapshot {
   line_amount: string
 }
 
+/** 订单状态机：`pending_payment → paid → shipped → completed`，取消/关闭为支线终态。 */
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled'
+  | 'closed'
+
+/** 服务端给出的可用动作，是「按钮该不该出现」的唯一口径，前端不得按 status 猜。 */
+export type OrderAllowedAction = 'pay' | 'cancel' | 'ship' | 'confirm_receipt'
+
+/** 模拟支付的三种结果：成功 / 失败 / 用户中止。 */
+export type MockPaymentResult = 'success' | 'failed' | 'cancelled'
+
 /** `POST /api/v1/checkout/orders/` 的响应；金额与地址均来自下单当时的快照。 */
 export interface Order {
   id: string
   order_no: string
-  status: 'pending_payment' | 'cancelled' | 'closed'
+  status: OrderStatus
   status_display: string
   subtotal: string
   discount_amount: string
@@ -203,9 +218,14 @@ export interface Order {
   items: OrderItemSnapshot[]
   created_at: string
   expires_at: string | null
+  paid_at: string | null
+  shipped_at: string | null
+  completed_at: string | null
   cancelled_at: string | null
   closed_at: string | null
   cancel_reason: string
+  /** 当前操作者可执行的动作；`paid` 之后普通用户拿不到 `cancel`。 */
+  allowed_actions: OrderAllowedAction[]
   /** 同幂等键重放时为 true，此时不应提示「已创建新订单」。 */
   replayed: boolean
   /** 取消接口专用：本次是否真的释放了库存（重复取消为 false）。 */
@@ -215,12 +235,12 @@ export interface Order {
 /** 订单状态日志一行，字段与 `orders.serializers.OrderEventSerializer` 对齐。 */
 export interface OrderEvent {
   id: number
-  event_type: 'created' | 'cancelled' | 'closed'
+  event_type: 'created' | 'paid' | 'shipped' | 'completed' | 'cancelled' | 'closed'
   event_type_display: string
   from_status: string
   to_status: string
   to_status_display: string
-  source: 'user' | 'system'
+  source: 'user' | 'operator' | 'system'
   source_display: string
   created_at: string
 }
@@ -230,11 +250,27 @@ export interface OrderDetail extends Order {
   events: OrderEvent[]
 }
 
+/** `GET /api/v1/payments/` 的一条模拟支付流水；金额只来自订单，`is_mock` 恒为 true。 */
+export interface PaymentRecord {
+  id: string
+  attempt_no: string
+  order_no: string
+  order_status: OrderStatus
+  order_status_display: string
+  result: MockPaymentResult
+  result_display: string
+  amount: string
+  is_mock: boolean
+  note: string
+  created_at: string
+  replayed: boolean
+}
+
 /** `GET /api/v1/orders/` 的列表行。 */
 export interface OrderSummary {
   id: string
   order_no: string
-  status: Order['status']
+  status: OrderStatus
   status_display: string
   payable_amount: string
   item_count: number

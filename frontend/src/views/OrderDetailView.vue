@@ -3,8 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { ApiRequestError } from '@/api/http'
-import { cancelOrder, fetchOrder } from '@/api/orders'
-import type { OrderDetail } from '@/api/types'
+import { cancelOrder, confirmReceipt, fetchOrder, shipOrder } from '@/api/orders'
+import type { OrderAllowedAction, OrderDetail } from '@/api/types'
 import OrderSnapshot from '@/components/OrderSnapshot.vue'
 import { formatDateTime, remainingText } from '@/utils/datetime'
 
@@ -15,16 +15,35 @@ const order = ref<OrderDetail | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 const notFound = ref(false)
-const cancelling = ref(false)
+const busy = ref<OrderAllowedAction | ''>('')
 const actionError = ref('')
 const actionNotice = ref('')
 
-const isOpen = computed(() => order.value?.status === 'pending_payment')
 /** 下单成功时带过来的标记，用于区分「刚创建」与「从列表点进来」。 */
 const justCreated = computed(() => route.query.created === '1')
+/** 按钮是否出现只看服务端给的 allowed_actions，前端不按 status 猜。 */
+const hasActions = computed(() => (order.value?.allowed_actions.length ?? 0) > 0)
+
+const timeline = computed(() => {
+  const current = order.value
+  if (!current) return []
+  const steps = [
+    { key: 'created', label: '提交订单', at: current.created_at },
+    { key: 'paid', label: '支付成功', at: current.paid_at },
+    { key: 'shipped', label: '模拟发货', at: current.shipped_at },
+    { key: 'completed', label: '确认收货', at: current.completed_at },
+  ]
+  if (current.cancelled_at) steps.push({ key: 'cancelled', label: '订单取消', at: current.cancelled_at })
+  if (current.closed_at) steps.push({ key: 'closed', label: '超时关闭', at: current.closed_at })
+  return steps
+})
+
+function allows(action: OrderAllowedAction): boolean {
+  return order.value?.allowed_actions.includes(action) ?? false
+}
 
 function describe(err: unknown, fallback: string): string {
-  if (err instanceof ApiRequestError) return err.message || fallback
+  if (err instanceof ApiRequestError) return Object.values(err.fields)[0] || err.message || fallback
   if (err instanceof Error && err.message) return err.message
   return fallback
 }
@@ -46,23 +65,38 @@ async function load(): Promise<void> {
   }
 }
 
-async function cancel(): Promise<void> {
-  if (!order.value) return
-  cancelling.value = true
+/** 三个操作共用一套「忙 → 提示 → 重新拉取」流程，页面状态始终以服务端为准。 */
+async function run(action: OrderAllowedAction, request: () => Promise<unknown>): Promise<void> {
+  if (!allows(action)) return
+  busy.value = action
   actionError.value = ''
   actionNotice.value = ''
   try {
-    order.value = {
-      ...order.value,
-      ...(await cancelOrder(order.value.order_no, '用户在前台取消')),
+    await request()
+    const messages: Record<string, string> = {
+      cancel: '订单已取消，占用的库存已释放',
+      ship: '已标记为发货',
+      confirm_receipt: '已确认收货，订单完成',
     }
-    actionNotice.value = '订单已取消，占用的库存已释放'
+    actionNotice.value = messages[action] ?? '操作成功'
     await load()
   } catch (err) {
-    actionError.value = describe(err, '取消失败，请稍后重试')
+    actionError.value = describe(err, '操作失败，请稍后重试')
   } finally {
-    cancelling.value = false
+    busy.value = ''
   }
+}
+
+function cancel(): Promise<void> {
+  return run('cancel', () => cancelOrder(props.orderNo, '用户在前台取消'))
+}
+
+function ship(): Promise<void> {
+  return run('ship', () => shipOrder(props.orderNo))
+}
+
+function confirm(): Promise<void> {
+  return run('confirm_receipt', () => confirmReceipt(props.orderNo))
 }
 
 onMounted(load)
@@ -102,32 +136,79 @@ onMounted(load)
           </span>
         </div>
 
-        <p v-if="justCreated && isOpen" class="notice" role="status">
-          订单已创建，库存已为你锁定。
+        <p v-if="justCreated && order.status === 'pending_payment'" class="notice" role="status">
+          订单已创建，库存已为你锁定。支付为模拟支付，不会产生任何扣款。
         </p>
 
         <p class="notice notice--info" role="note">
-          <strong>支付功能未开放。</strong>
-          本站在 I05 之前不接入任何真实支付渠道，此订单不会产生任何扣款；
-          请在
-          <template v-if="remainingText(order.expires_at)">
-            {{ remainingText(order.expires_at) }}内
-          </template>
-          完成决策，超时未支付将自动关闭并释放库存。
+          <strong>模拟支付，不发生资金交易。</strong>
+          本站在任何环节都不采集银行卡信息、不接入真实支付渠道。
+          支付成功 / 失败 / 中止三选一，仅用于演示订单从「待支付」到「已支付」的流转。
         </p>
 
-        <p class="order-meta">支付截止 {{ formatDateTime(order.expires_at) }}</p>
+        <dl class="order-times">
+          <div><dt>支付截止</dt><dd>{{ formatDateTime(order.expires_at) }}</dd></div>
+          <div v-if="order.paid_at"><dt>支付时间</dt><dd>{{ formatDateTime(order.paid_at) }}</dd></div>
+          <div v-if="order.shipped_at"><dt>发货时间</dt><dd>{{ formatDateTime(order.shipped_at) }}</dd></div>
+          <div v-if="order.completed_at">
+            <dt>完成时间</dt><dd>{{ formatDateTime(order.completed_at) }}</dd>
+          </div>
+        </dl>
 
-        <div v-if="isOpen" class="order-actions">
-          <button class="btn btn--ghost" type="button" :disabled="cancelling" @click="cancel()">
-            {{ cancelling ? '取消中…' : '取消订单' }}
+        <div class="order-actions">
+          <RouterLink
+            v-if="allows('pay')"
+            class="btn"
+            :to="{ name: 'order-pay', params: { orderNo: order.order_no } }"
+          >
+            去支付（模拟）
+          </RouterLink>
+          <button
+            v-if="allows('cancel')"
+            class="btn btn--ghost"
+            type="button"
+            :disabled="busy !== ''"
+            @click="cancel()"
+          >
+            {{ busy === 'cancel' ? '取消中…' : '取消订单' }}
           </button>
-          <RouterLink class="btn btn--ghost" :to="{ name: 'products' }">继续逛逛</RouterLink>
-        </div>
-        <div v-else class="order-actions">
+          <button
+            v-if="allows('ship')"
+            class="btn btn--ghost"
+            type="button"
+            :disabled="busy !== ''"
+            @click="ship()"
+          >
+            {{ busy === 'ship' ? '发货中…' : '模拟发货' }}
+          </button>
+          <button
+            v-if="allows('confirm_receipt')"
+            class="btn"
+            type="button"
+            :disabled="busy !== ''"
+            @click="confirm()"
+          >
+            {{ busy === 'confirm_receipt' ? '确认中…' : '确认收货' }}
+          </button>
+          <RouterLink
+            v-if="order.status === 'pending_payment' && !hasActions"
+            class="btn btn--ghost"
+            :to="{ name: 'products' }"
+          >
+            继续逛逛
+          </RouterLink>
           <RouterLink class="btn btn--ghost" :to="{ name: 'orders' }">返回订单列表</RouterLink>
-          <p v-if="order.cancel_reason" class="order-meta">取消原因：{{ order.cancel_reason }}</p>
+          <RouterLink
+            class="btn btn--ghost"
+            :to="{ name: 'payments', query: { order_no: order.order_no } }"
+          >
+            交易记录
+          </RouterLink>
         </div>
+        <p v-if="!hasActions && order.status === 'pending_payment'" class="order-meta">
+          已超过支付时限，等待系统关闭订单并释放库存。
+        </p>
+        <p v-if="order.cancel_reason" class="order-meta">取消原因：{{ order.cancel_reason }}</p>
       </section>
 
       <OrderSnapshot
@@ -147,16 +228,31 @@ onMounted(load)
         </p>
       </section>
 
+      <section class="panel order-block">
+        <h3 class="order-title">订单进度</h3>
+        <ol class="order-timeline">
+          <li
+            v-for="step in timeline"
+            :key="step.key"
+            class="order-timeline__item"
+            :class="{ 'order-timeline__item--done': !!step.at }"
+          >
+            <span class="order-timeline__label">{{ step.label }}</span>
+            <span class="order-meta">{{ formatDateTime(step.at) }}</span>
+          </li>
+        </ol>
+        <p v-if="remainingText(order.expires_at) && order.status === 'pending_payment'" class="order-meta">
+          距离支付截止还有 {{ remainingText(order.expires_at) }}。
+        </p>
+      </section>
+
       <section v-if="order.events.length" class="panel order-block">
         <h3 class="order-title">状态日志</h3>
         <ul class="order-events">
           <li v-for="event in order.events" :key="event.id" class="order-event">
             <span class="order-event__time">{{ formatDateTime(event.created_at) }}</span>
             <span>{{ event.event_type_display }}</span>
-            <span class="order-meta">
-              {{ event.from_status ? `${event.to_status_display}` : event.to_status_display }} ·
-              {{ event.source_display }}
-            </span>
+            <span class="order-meta">{{ event.to_status_display }} · {{ event.source_display }}</span>
           </li>
         </ul>
       </section>
@@ -165,22 +261,9 @@ onMounted(load)
 </template>
 
 <style scoped>
-.order-block {
-  margin-top: 14px;
-}
-
-.order-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.order-status {
-  font-size: 16px;
-}
-
+.order-block { margin-top: 14px; }
+.order-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.order-status { font-size: 16px; }
 .order-badge {
   font-size: 12.5px;
   padding: 2px 10px;
@@ -188,54 +271,29 @@ onMounted(load)
   background: #eef2ff;
   color: var(--brand);
 }
-
-.order-badge--cancelled,
-.order-badge--closed {
-  background: #f3f4f6;
-  color: var(--muted);
-}
-
-.order-title {
-  margin: 0 0 10px;
-  font-size: 16px;
-}
-
-.order-meta {
-  font-size: 12.5px;
-  color: var(--muted);
-  margin: 4px 0 0;
-}
-
-.order-actions {
+.order-badge--paid { background: #ecfdf5; color: #047857; }
+.order-badge--shipped { background: #eff6ff; color: #1d4ed8; }
+.order-badge--completed { background: #f0fdf4; color: #15803d; }
+.order-badge--cancelled, .order-badge--closed { background: #f3f4f6; color: var(--muted); }
+.order-title { margin: 0 0 10px; font-size: 16px; }
+.order-meta { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; }
+.order-times { margin: 12px 0 0; display: grid; gap: 6px; font-size: 13px; }
+.order-times div { display: flex; justify-content: space-between; gap: 12px; }
+.order-times dt { color: var(--muted); }
+.order-times dd { margin: 0; font-variant-numeric: tabular-nums; }
+.order-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+.order-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; }
+.order-timeline__item {
   display: flex;
-  gap: 10px;
-  margin-top: 14px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.order-events {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-  font-size: 13.5px;
-}
-
-.order-event {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: baseline;
-}
-
-.order-event__time {
-  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 12px;
+  border-left: 3px solid #e5e7eb;
   color: var(--muted);
 }
-
-.notice--info {
-  border-left: 3px solid var(--brand);
-}
+.order-timeline__item--done { border-left-color: var(--brand); color: inherit; }
+.order-events { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; }
+.order-event { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.order-event__time { font-variant-numeric: tabular-nums; color: var(--muted); }
+.notice--info { border-left: 3px solid var(--brand); }
 </style>

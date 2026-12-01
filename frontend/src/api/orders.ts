@@ -29,3 +29,13 @@ export function fetchOrder(orderNo: string): Promise<OrderDetail> {
 export function cancelOrder(orderNo: string, reason = ''): Promise<Order> {
   return apiPost<Order>(`/orders/${orderNo}/cancel/`, { reason })
 }
+
+/** 运营模拟发货（`paid → shipped`）；普通用户调用会被服务端 403。 */
+export function shipOrder(orderNo: string, note = ''): Promise<OrderDetail> {
+  return apiPost<OrderDetail>(`/orders/${orderNo}/ship/`, { note })
+}
+
+/** 本人确认收货（`shipped → completed`）；他人订单与不存在同为 404。 */
+export function confirmReceipt(orderNo: string): Promise<OrderDetail> {
+  return apiPost<OrderDetail>(`/orders/${orderNo}/confirm-receipt/`, {})
+}
