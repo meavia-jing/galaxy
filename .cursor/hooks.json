@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "pwsh -NoProfile -File .cursor/hooks/guard-risky-commands.ps1",
+        "matcher": "git\\s+(push|tag|reset|clean)|npm\\s+publish|docker\\s+push|gh\\s+release|twine|Remove-Item|\\brm\\b|systemctl|\\bssh\\b|DROP\\s+DATABASE|manage\\.py\\s+flush",
+        "timeout": 10,
+        "failClosed": false
+      }
+    ]
+  }
+}

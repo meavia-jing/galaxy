@@ -1,0 +1,12 @@
+{
+  "approvalMode": "unrestricted",
+  "autoReview": {
+    "block_instructions": [
+      "Never auto-approve git push in any form (git push, git push origin main, git push --tags, --force, --force-with-lease, or git -C <path> push). Pushing writes to the shared remote, so always ask the user first.",
+      "Never auto-approve publishing or releasing: npm publish, docker push, gh release create, twine upload, or any script whose purpose is to deploy to a server.",
+      "Never auto-approve rewriting published history or destructive git operations: git reset --hard, git clean -fdx, git tag -d, deleting or retagging an existing baseline tag.",
+      "Never auto-approve destructive filesystem or database commands outside the repository's own build/temp output: recursive deletes of the repo root or user directories, DROP DATABASE, manage.py flush.",
+      "Everything else in this repository may run without confirmation: reading files, editing code, running pytest, npm test, npm run build, scripts/smoke.ps1, scripts/test-all.ps1, migrations, and local git add/commit."
+    ]
+  }
+}
