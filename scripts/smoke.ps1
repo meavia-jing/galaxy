@@ -108,6 +108,58 @@ $script:sizeLimits = @{
 }
 $script:hardCap = 800
 
+# 行数检查要跳过的目录（按目录名剪枝，不再遍历后再过滤）
+$script:skipDirNames = @(
+    'node_modules', '.venv', '__pycache__', '.git', 'dist',
+    'media', 'staticfiles', 'migrations'
+)
+
+function Get-SourceFileName {
+    <#
+        按目录剪枝枚举候选文件：遇到跳过目录直接不进，避免为了过滤而遍历
+        整个 node_modules / .venv（实测 1.6 万个文件里只有几百个需要检查）。
+    #>
+    param([string]$Root, [string[]]$SkipNames)
+
+    $pending = [System.Collections.Generic.Stack[string]]::new()
+    $pending.Push($Root)
+    while ($pending.Count -gt 0) {
+        $dir = $pending.Pop()
+        try {
+            foreach ($sub in [System.IO.Directory]::EnumerateDirectories($dir)) {
+                $leaf = [System.IO.Path]::GetFileName($sub)
+                if ($SkipNames -contains $leaf) { continue }
+                $pending.Push($sub)
+            }
+        } catch {
+            continue   # 无权限的目录直接跳过，不中断整轮检查
+        }
+        try {
+            foreach ($file in [System.IO.Directory]::EnumerateFiles($dir)) { $file }
+        } catch { }
+    }
+}
+
+function Get-NonBlankLineCount {
+    <#
+        统计非空行数。与旧的 ``Get-Content | Measure-Object -Line`` 口径一致：
+        Measure-Object -Line 对空字符串记 0 行，因此空行不计入。
+        用 StreamReader 逐行读，比管道快一个数量级。
+    #>
+    param([string]$Path)
+
+    $count = 0
+    $reader = [System.IO.StreamReader]::new($Path, [System.Text.Encoding]::UTF8, $true)
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line.Length -gt 0) { $count++ }
+        }
+    } finally {
+        $reader.Dispose()
+    }
+    return $count
+}
+
 function Get-FileSizeReport {
     <#
         统计源文件行数并返回超限项。排除生成文件、第三方依赖与迁移文件。
@@ -115,14 +167,11 @@ function Get-FileSizeReport {
     #>
     param([string]$Root)
 
-    $excludeDir = '[\\/](node_modules|\.venv|__pycache__|\.git|dist|media|staticfiles|migrations)[\\/]'
     $violations = [System.Collections.Generic.List[object]]::new()
     $checked = 0
 
-    foreach ($file in Get-ChildItem -Path $Root -Recurse -File -ErrorAction SilentlyContinue) {
-        if ($file.FullName -match $excludeDir) { continue }
-
-        $ext = $file.Extension.ToLowerInvariant()
+    foreach ($path in Get-SourceFileName -Root $Root -SkipNames $script:skipDirNames) {
+        $ext = [System.IO.Path]::GetExtension($path).ToLowerInvariant()
         $limit = $null
         if ($script:sizeLimits.ContainsKey($ext)) {
             $limit = $script:sizeLimits[$ext]
@@ -134,10 +183,10 @@ function Get-FileSizeReport {
         if ($limit -gt $script:hardCap) { $limit = $script:hardCap }
 
         $checked++
-        $lines = (Get-Content $file.FullName -ErrorAction SilentlyContinue | Measure-Object -Line).Lines
+        $lines = Get-NonBlankLineCount -Path $path
         if ($lines -gt $limit) {
             $violations.Add([pscustomobject]@{
-                path  = $file.FullName.Substring($Root.Length).TrimStart('\', '/')
+                path  = $path.Substring($Root.Length).TrimStart('\', '/')
                 lines = $lines
                 limit = $limit
             })
