@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.accounts.models import Address
 from apps.catalog.models import Category, Product, SKU
+from apps.orders.lifecycle import close_expired_orders
 from apps.orders.models import Order, OrderEvent
 from apps.payments.models import PaymentAttempt
 
@@ -255,3 +256,101 @@ def test_invalid_result_is_rejected(auth_client, sku, address):
     assert response.status_code == 400
     assert PaymentAttempt.objects.filter(order__order_no=order_no).count() == 0
     assert _stock(sku) == (10, 2)
+
+
+# --- I05-T02 状态机边界：终态不再接受支付 / 取消，且拒绝时不产生任何写入 ---
+
+
+def _snapshot(order_no: str, sku) -> dict:
+    """订单与库存的可比对快照：非法转换不允许改动其中任何一项。"""
+    order = Order.objects.get(order_no=order_no)
+    return {
+        "status": order.status,
+        "paid_at": order.paid_at,
+        "cancelled_at": order.cancelled_at,
+        "closed_at": order.closed_at,
+        "attempts": list(order.payment_attempts.values_list("attempt_no", "result")),
+        "events": list(order.events.values_list("event_key", "event_type")),
+        "stock": _stock(sku),
+    }
+
+
+def _drive_to(client, order_no: str, state: str) -> None:
+    """把订单推到指定终态，供状态机边界用例使用（走真实路径，不直接改状态）。"""
+    if state == "paid":
+        assert _pay(client, order_no, "success").status_code == 201
+    elif state == "cancelled":
+        response = client.post(f"/api/v1/orders/{order_no}/cancel/", {}, format="json")
+        assert response.status_code == 200
+    elif state == "closed":
+        Order.objects.filter(order_no=order_no).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        close_expired_orders()
+        assert Order.objects.get(order_no=order_no).status == Order.Status.CLOSED
+    else:  # pragma: no cover - 防手滑
+        raise AssertionError(state)
+
+
+@pytest.mark.parametrize("state", ["cancelled", "closed"])
+def test_terminal_order_cannot_be_paid(auth_client, sku, address, state):
+    """[INT-PAY-15][I05-T02] 已取消 / 已关闭订单不可支付：409，不写流水、库存不变。"""
+    order_no = _make_order(auth_client, sku, address, quantity=2)
+    _drive_to(auth_client, order_no, state)
+    before_stock = _stock(sku)
+
+    response = _pay(auth_client, order_no, "success")
+
+    assert response.status_code == 409
+    assert response.data["error"]["code"] == "ORDER_NOT_PAYABLE"
+    assert Order.objects.get(order_no=order_no).status == state
+    assert PaymentAttempt.objects.filter(order__order_no=order_no).count() == 0
+    assert _stock(sku) == before_stock
+
+
+@pytest.mark.parametrize("state", ["paid", "closed"])
+def test_terminal_order_cannot_be_cancelled(auth_client, sku, address, state):
+    """[INT-PAY-16][I05-T02] 已支付 / 已关闭订单不可取消：409，不追加取消事件、库存不变。"""
+    order_no = _make_order(auth_client, sku, address, quantity=2)
+    _drive_to(auth_client, order_no, state)
+    before = _snapshot(order_no, sku)
+
+    response = auth_client.post(f"/api/v1/orders/{order_no}/cancel/", {}, format="json")
+
+    assert response.status_code == 409
+    assert response.data["error"]["code"] == "ORDER_NOT_CANCELLABLE"
+    assert Order.objects.get(order_no=order_no).status == state
+    # 拒绝不能留下「取消」事件，也不能释放库存。
+    assert _snapshot(order_no, sku) == before
+
+
+@pytest.mark.parametrize(
+    ("state", "operation", "expected_code"),
+    [
+        ("paid", "pay", "ORDER_NOT_PAYABLE"),
+        ("cancelled", "pay", "ORDER_NOT_PAYABLE"),
+        ("closed", "pay", "ORDER_NOT_PAYABLE"),
+        ("paid", "cancel", "ORDER_NOT_CANCELLABLE"),
+        ("closed", "cancel", "ORDER_NOT_CANCELLABLE"),
+    ],
+)
+def test_illegal_transitions_leave_everything_untouched(
+    auth_client, sku, address, state, operation, expected_code
+):
+    """[INT-PAY-17][I05-T02] 终态矩阵：非法转换一律 409，状态/流水/事件/库存逐项不变。
+
+    ``shipped`` / ``completed`` 由 I05-T03 引入，届时在这里补两条边。
+    「已取消再取消」不在矩阵内：那是 I04 的幂等 200 + ``stock_released=false``。
+    """
+    order_no = _make_order(auth_client, sku, address, quantity=1)
+    _drive_to(auth_client, order_no, state)
+    before = _snapshot(order_no, sku)
+
+    if operation == "pay":
+        response = _pay(auth_client, order_no, "success")
+    else:
+        response = auth_client.post(f"/api/v1/orders/{order_no}/cancel/", {}, format="json")
+
+    assert response.status_code == 409
+    assert response.data["error"]["code"] == expected_code
+    assert _snapshot(order_no, sku) == before
