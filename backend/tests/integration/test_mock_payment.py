@@ -267,6 +267,8 @@ def _snapshot(order_no: str, sku) -> dict:
     return {
         "status": order.status,
         "paid_at": order.paid_at,
+        "shipped_at": order.shipped_at,
+        "completed_at": order.completed_at,
         "cancelled_at": order.cancelled_at,
         "closed_at": order.closed_at,
         "attempts": list(order.payment_attempts.values_list("attempt_no", "result")),
@@ -276,7 +278,7 @@ def _snapshot(order_no: str, sku) -> dict:
 
 
 def _drive_to(client, order_no: str, state: str) -> None:
-    """把订单推到指定终态，供状态机边界用例使用（走真实路径，不直接改状态）。"""
+    """把订单推到指定状态，供状态机边界用例使用（走真实路径，不直接改状态）。"""
     if state == "paid":
         assert _pay(client, order_no, "success").status_code == 201
     elif state == "cancelled":
@@ -288,29 +290,44 @@ def _drive_to(client, order_no: str, state: str) -> None:
         )
         close_expired_orders()
         assert Order.objects.get(order_no=order_no).status == Order.Status.CLOSED
+    elif state in {"shipped", "completed"}:
+        # I05-T03 引入的两条边：运营发货、本人确认收货；都走服务层真实路径。
+        from django.contrib.auth import get_user_model
+
+        from apps.orders.lifecycle import confirm_receipt, ship_order
+
+        operator = get_user_model().objects.create_user(
+            username=f"ops_{uuid.uuid4().hex[:8]}",
+            password=None,
+            role=get_user_model().Role.OPERATOR,
+        )
+        assert _pay(client, order_no, "success").status_code == 201
+        assert ship_order(operator, order_no)[1] is True
+        if state == "completed":
+            assert confirm_receipt(Order.objects.get(order_no=order_no).user, order_no)[1] is True
+        assert Order.objects.get(order_no=order_no).status == state
     else:  # pragma: no cover - 防手滑
         raise AssertionError(state)
 
 
-@pytest.mark.parametrize("state", ["cancelled", "closed"])
+@pytest.mark.parametrize("state", ["cancelled", "closed", "shipped", "completed"])
 def test_terminal_order_cannot_be_paid(auth_client, sku, address, state):
-    """[INT-PAY-15][I05-T02] 已取消 / 已关闭订单不可支付：409，不写流水、库存不变。"""
+    """[INT-PAY-15][I05-T02] 已取消 / 已关闭 / 已发货 / 已完成订单不可支付：409，零写入。"""
     order_no = _make_order(auth_client, sku, address, quantity=2)
     _drive_to(auth_client, order_no, state)
-    before_stock = _stock(sku)
+    before = _snapshot(order_no, sku)
 
     response = _pay(auth_client, order_no, "success")
 
     assert response.status_code == 409
     assert response.data["error"]["code"] == "ORDER_NOT_PAYABLE"
     assert Order.objects.get(order_no=order_no).status == state
-    assert PaymentAttempt.objects.filter(order__order_no=order_no).count() == 0
-    assert _stock(sku) == before_stock
+    assert _snapshot(order_no, sku) == before
 
 
-@pytest.mark.parametrize("state", ["paid", "closed"])
+@pytest.mark.parametrize("state", ["paid", "closed", "shipped", "completed"])
 def test_terminal_order_cannot_be_cancelled(auth_client, sku, address, state):
-    """[INT-PAY-16][I05-T02] 已支付 / 已关闭订单不可取消：409，不追加取消事件、库存不变。"""
+    """[INT-PAY-16][I05-T02] 已支付 / 已关闭 / 已发货 / 已完成订单不可取消：409，零写入。"""
     order_no = _make_order(auth_client, sku, address, quantity=2)
     _drive_to(auth_client, order_no, state)
     before = _snapshot(order_no, sku)
@@ -330,8 +347,12 @@ def test_terminal_order_cannot_be_cancelled(auth_client, sku, address, state):
         ("paid", "pay", "ORDER_NOT_PAYABLE"),
         ("cancelled", "pay", "ORDER_NOT_PAYABLE"),
         ("closed", "pay", "ORDER_NOT_PAYABLE"),
+        ("shipped", "pay", "ORDER_NOT_PAYABLE"),
+        ("completed", "pay", "ORDER_NOT_PAYABLE"),
         ("paid", "cancel", "ORDER_NOT_CANCELLABLE"),
         ("closed", "cancel", "ORDER_NOT_CANCELLABLE"),
+        ("shipped", "cancel", "ORDER_NOT_CANCELLABLE"),
+        ("completed", "cancel", "ORDER_NOT_CANCELLABLE"),
     ],
 )
 def test_illegal_transitions_leave_everything_untouched(
@@ -339,7 +360,8 @@ def test_illegal_transitions_leave_everything_untouched(
 ):
     """[INT-PAY-17][I05-T02] 终态矩阵：非法转换一律 409，状态/流水/事件/库存逐项不变。
 
-    ``shipped`` / ``completed`` 由 I05-T03 引入，届时在这里补两条边。
+    ``shipped`` / ``completed`` 是 I05-T03 引入的两条边（``paid -> shipped -> completed``），
+    它们同样不接受支付与取消：履约只进不退。
     「已取消再取消」不在矩阵内：那是 I04 的幂等 200 + ``stock_released=false``。
     """
     order_no = _make_order(auth_client, sku, address, quantity=1)

@@ -1,8 +1,10 @@
-"""订单视图：报价（T02）、创建订单（T03）、取消（T04）、列表与详情（T05）。
+"""订单视图：报价（T02）、创建订单（T03）、取消（T04）、列表与详情（T05）、
+发货与确认收货（I05-T03）。
 
 报价只读、创建订单才落库；两者共用 ``services`` 的价格口径。
 取消只做状态迁移与库存释放，不回填购物车。
 列表与详情只查本人：别人的订单与不存在的订单同样 404，不泄露单号存在性。
+发货只给运营；确认收货只给本人——两条规则分别由权限类与查询条件强制。
 """
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.generics import GenericAPIView
@@ -13,9 +15,10 @@ from rest_framework.views import APIView
 
 from common.exceptions import BusinessError
 from common.pagination import StandardPagination
+from common.permissions import IsOperatorOrReadOnly
 
 from .creation import create_order
-from .lifecycle import cancel_order
+from .lifecycle import cancel_order, confirm_receipt, ship_order
 from .models import Order
 from .presenters import order_payload, order_summary_payload
 from .serializers import (
@@ -23,6 +26,7 @@ from .serializers import (
     OrderCreateRequestSerializer,
     OrderDetailSerializer,
     OrderSerializer,
+    OrderShipRequestSerializer,
     OrderSummarySerializer,
     QuoteRequestSerializer,
     QuoteSerializer,
@@ -88,7 +92,9 @@ class CheckoutOrderView(APIView):
 
         order, replayed = create_order(request.user, **data)
         return Response(
-            OrderSerializer(order_payload(order, replayed=replayed)).data,
+            OrderSerializer(
+                order_payload(order, viewer=request.user, replayed=replayed)
+            ).data,
             status=200 if replayed else 201,
         )
 
@@ -115,7 +121,75 @@ class OrderCancelView(APIView):
         order, released = cancel_order(
             request.user, order_no, reason=payload.validated_data.get("reason", "")
         )
-        return Response(OrderSerializer(order_payload(order, stock_released=released)).data)
+        return Response(
+            OrderSerializer(
+                order_payload(
+                    order, viewer=request.user, stock_released=released, changed=released
+                )
+            ).data
+        )
+
+
+class OrderShipView(APIView):
+    """POST /orders/<order_no>/ship/ — 运营模拟发货（``paid`` → ``shipped``）。"""
+
+    permission_classes = [IsOperatorOrReadOnly]
+    http_method_names = ["post"]
+
+    @extend_schema(
+        request=OrderShipRequestSerializer,
+        responses={200: OrderSerializer},
+        summary="运营模拟发货：仅运营可调用，paid → shipped，重复发货幂等",
+        description=(
+            "只有运营（role=operator/admin）可以发货，普通用户 403 FORBIDDEN，未登录 401。"
+            "只有 paid 的订单可以发货：其余状态返回 409 ORDER_NOT_SHIPPABLE；"
+            "已发货的单重复调用返回 200 且 changed=false，不会追加第二条事件。"
+            "本接口不发生资金交易，也不采集物流单号（I05 不做物流接口）；"
+            "发货不动库存——支付成功时件数已从 stock_total 与 stock_reserved 转出。"
+            "每次成功发货写一条 shipped 状态日志与一条 order.ship 审计记录。"
+        ),
+    )
+    def post(self, request: Request, order_no: str) -> Response:
+        payload = OrderShipRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        order, shipped = ship_order(
+            request.user,
+            order_no,
+            note=payload.validated_data.get("note", ""),
+            request_id=getattr(request, "request_id", ""),
+        )
+        return Response(
+            OrderSerializer(
+                order_payload(order, viewer=request.user, changed=shipped)
+            ).data
+        )
+
+
+class OrderConfirmReceiptView(APIView):
+    """POST /orders/<order_no>/confirm-receipt/ — 本人确认收货（``shipped`` → ``completed``）。"""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=None,
+        responses={200: OrderSerializer},
+        summary="确认收货：仅本人可确认本人已发货订单，shipped → completed",
+        description=(
+            "只能确认自己名下、且已经发货的订单：他人订单与不存在的订单同样 404，"
+            "未发货（待支付 / 已支付 / 已取消 / 已关闭）返回 409 ORDER_NOT_CONFIRMABLE。"
+            "重复确认返回 200 且 changed=false，不会追加第二条事件；确认收货不动库存。"
+            "每次成功确认写一条 completed 状态日志与一条 order.confirm_receipt 审计记录。"
+        ),
+    )
+    def post(self, request: Request, order_no: str) -> Response:
+        order, confirmed = confirm_receipt(
+            request.user, order_no, request_id=getattr(request, "request_id", "")
+        )
+        return Response(
+            OrderSerializer(
+                order_payload(order, viewer=request.user, changed=confirmed)
+            ).data
+        )
 
 
 class OrderListView(GenericAPIView):
@@ -132,7 +206,10 @@ class OrderListView(GenericAPIView):
                 type=str,
                 location=OpenApiParameter.QUERY,
                 required=False,
-                description="按状态筛选：pending_payment / cancelled / closed，留空返回全部",
+                description=(
+                    "按状态筛选：pending_payment / paid / shipped / completed / cancelled / closed，"
+                    "留空返回全部"
+                ),
             )
         ],
         responses={200: OrderSummarySerializer(many=True)},
@@ -184,5 +261,7 @@ class OrderDetailView(APIView):
         if order is None:
             raise BusinessError("ORDER_NOT_FOUND", "订单不存在", status_code=404)
         return Response(
-            OrderDetailSerializer(order_payload(order, with_events=True)).data
+            OrderDetailSerializer(
+                order_payload(order, viewer=request.user, with_events=True)
+            ).data
         )

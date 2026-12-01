@@ -4,8 +4,10 @@ from .views import (
     CheckoutOrderView,
     CheckoutQuoteView,
     OrderCancelView,
+    OrderConfirmReceiptView,
     OrderDetailView,
     OrderListView,
+    OrderShipView,
 )
 
 urlpatterns = [
@@ -14,4 +16,10 @@ urlpatterns = [
     path("orders/", OrderListView.as_view(), name="order-list"),
     path("orders/<str:order_no>/", OrderDetailView.as_view(), name="order-detail"),
     path("orders/<str:order_no>/cancel/", OrderCancelView.as_view(), name="order-cancel"),
+    path("orders/<str:order_no>/ship/", OrderShipView.as_view(), name="order-ship"),
+    path(
+        "orders/<str:order_no>/confirm-receipt/",
+        OrderConfirmReceiptView.as_view(),
+        name="order-confirm-receipt",
+    ),
 ]

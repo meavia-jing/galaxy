@@ -102,11 +102,29 @@ class OrderSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
     expires_at = serializers.DateTimeField(allow_null=True)
     paid_at = serializers.DateTimeField(allow_null=True, required=False)
+    shipped_at = serializers.DateTimeField(allow_null=True, required=False)
+    completed_at = serializers.DateTimeField(allow_null=True, required=False)
     cancelled_at = serializers.DateTimeField(allow_null=True)
     closed_at = serializers.DateTimeField(allow_null=True)
     cancel_reason = serializers.CharField(required=False)
+    allowed_actions = serializers.ListField(
+        child=serializers.CharField(),
+        help_text="当前操作者可执行的动作（pay/cancel/ship/confirm_receipt）；为空表示没有可用按钮",
+    )
+    changed = serializers.BooleanField(required=False, default=False)
     replayed = serializers.BooleanField(required=False, default=False)
     stock_released = serializers.BooleanField(required=False, default=False)
+
+
+class OrderShipRequestSerializer(serializers.Serializer):
+    """``POST /orders/<order_no>/ship/`` 的请求体（仅运营）。
+
+    I05 不做物流单号与承运商接口，``note`` 只作为发货留痕写进状态日志与审计。
+    """
+
+    note = serializers.CharField(
+        required=False, allow_blank=True, max_length=120, default=""
+    )
 
 
 class OrderCancelRequestSerializer(serializers.Serializer):
