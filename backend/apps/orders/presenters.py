@@ -50,6 +50,9 @@ def allowed_actions(order: Order, viewer=None) -> list[str]:
     """
     actions: list[str] = []
     status = order.status
+    if status in Order.Status.terminal():
+        # 已完成 / 已取消 / 已关闭之后没有任何可用动作（按钮全隐藏）。
+        return actions
     if status == Order.Status.PENDING_PAYMENT:
         if order.expires_at is None or order.expires_at > timezone.now():
             actions.extend(["pay", "cancel"])
