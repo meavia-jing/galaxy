@@ -114,14 +114,18 @@ def test_concurrent_moderation_keeps_single_conclusion(user, completed_item):
         content="并发审核",
     )
     review_id = review.pk
-    moderator_id = user.pk
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    operator = User.objects.create_user(
+        username=f"review_mod_{user.pk}", password="TestPass2026", role=User.Role.OPERATOR
+    )
+    moderator_id = operator.pk
     barrier = threading.Barrier(THREADS)
     results: list[tuple[str, str]] = []
     lock = threading.Lock()
 
     def worker(_index: int) -> None:
-        from django.contrib.auth import get_user_model
-
         actor = get_user_model().objects.get(pk=moderator_id)
         barrier.wait()
         try:

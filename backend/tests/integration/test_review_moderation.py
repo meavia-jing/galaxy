@@ -134,6 +134,18 @@ def test_second_moderation_is_conflict_and_keeps_first(operator, review):
     assert AuditLog.objects.filter(resource_type="review").count() == 1
 
 
+def test_only_operator_can_moderate(user, review):
+    """[INT-REVIEW-29][I08-T02] 普通用户审核 → 403，状态不变且不写审计。"""
+    with pytest.raises(BusinessError) as excinfo:
+        moderate_review(review, moderator=user, action=ACTION_APPROVE)
+
+    assert excinfo.value.status_code == 403
+    assert excinfo.value.detail["error"]["code"] == "FORBIDDEN"
+    review.refresh_from_db()
+    assert review.status == Review.Status.PENDING
+    assert not AuditLog.objects.filter(resource_type="review").exists()
+
+
 def test_unknown_action_is_rejected(operator, review):
     """[INT-REVIEW-25][I08-T02] 非法审核动作 400 ``INVALID_REVIEW_ACTION``，不写审计。"""
     with pytest.raises(BusinessError) as excinfo:

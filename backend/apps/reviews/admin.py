@@ -94,6 +94,16 @@ class ReviewAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def has_change_permission(self, request, obj=None):
+        # 与 ``moderate_review()`` 的服务层判定同一口径：非运营连列表都进不去。
+        user = getattr(request, "user", None)
+        return bool(
+            user
+            and user.is_active
+            and user.is_staff
+            and getattr(user, "is_operator", False)
+        )
+
     @admin.action(description="通过选中的评价（在商品页公开显示）")
     def approve_reviews(self, request, queryset):
         done, skipped = _apply(request, queryset, ACTION_APPROVE)

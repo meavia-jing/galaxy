@@ -192,6 +192,13 @@ def moderate_review(
             fields={"action": "审核动作只能是 approve 或 reject"},
         )
 
+    # 审核权限只在服务层判一次：后台的 has_change_permission 是同一口径的入口拦截，
+    # 将来若加运营 API，也必须经过这里。
+    if not getattr(moderator, "is_operator", False):
+        raise BusinessError(
+            "FORBIDDEN", "需要运营权限", status.HTTP_403_FORBIDDEN
+        )
+
     reason_text = _clean_text(reason)
     if action == ACTION_REJECT:
         if not reason_text:
