@@ -104,7 +104,9 @@ class ReviewAdmin(admin.ModelAdmin):
             and getattr(user, "is_operator", False)
         )
 
-    @admin.action(description="通过选中的评价（在商品页公开显示）")
+    @admin.action(
+        description="通过选中的评价（在商品页公开显示）", permissions=["change"]
+    )
     def approve_reviews(self, request, queryset):
         done, skipped = _apply(request, queryset, ACTION_APPROVE)
         if done:
@@ -112,7 +114,9 @@ class ReviewAdmin(admin.ModelAdmin):
         if skipped:
             self.message_user(request, f"{skipped} 条已被审核过，已跳过。", messages.WARNING)
 
-    @admin.action(description="拒绝选中的评价（必须填写理由，不公开）")
+    @admin.action(
+        description="拒绝选中的评价（必须填写理由，不公开）", permissions=["change"]
+    )
     def reject_reviews(self, request, queryset):
         if "apply" in request.POST:
             form = RejectReviewForm(request.POST)
