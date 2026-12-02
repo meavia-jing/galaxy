@@ -361,6 +361,504 @@ paths:
                 items:
                   $ref: '#/components/schemas/Category'
           description: ''
+  /api/v1/checkout/orders/:
+    post:
+      operationId: api_v1_checkout_orders_create
+      description: 金额由服务端按下单时刻的 SKU 现价重算，客户端价格字段一律忽略。任一行不可售返回 400 SKU_UNAVAILABLE；expected_total
+        不一致返回 409 PRICE_CHANGED；幂等键重复且参数一致时返回 200 并带 replayed=true，参数不一致返回 409 IDEMPOTENCY_CONFLICT。
+      summary: 创建订单：锁库存、写快照、清购物车，幂等键保证不重复下单
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: 幂等键；同键同参重放返回原订单，同键异参返回 409 IDEMPOTENCY_CONFLICT
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/checkout/quote/:
+    post:
+      operationId: api_v1_checkout_quote_create
+      description: 请求不传 items 时按购物车中已勾选的项报价。传入 expected_total 时与服务端重算结果比对，不一致返回 409
+        PRICE_CHANGED，并在 error.fields 中带回最新金额供前端提示。
+      summary: 结算报价：服务端重算金额，价格变化返回 409 PRICE_CHANGED
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+          description: ''
+  /api/v1/coupon-templates/:
+    get:
+      operationId: api_v1_coupon_templates_list
+      description: 只返回启用中的模板。登录用户会看到 claimed 与 claimable；未登录时 claimed 恒为 false，claimable
+        由模板时间与余量决定。
+      summary: 优惠券模板列表：未生效/过期/领完的也会带上不可领原因
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCouponTemplateList'
+          description: ''
+  /api/v1/coupon-templates/{id}/claim/:
+    post:
+      operationId: api_v1_coupon_templates_claim_create
+      description: 未生效、已过期、已停用或已领完返回 400/409 并带具体原因；同一用户重复领取返回 409 COUPON_ALREADY_CLAIMED。并发领取靠模板行锁与
+        (user, template) 唯一索引保证不超发。
+      summary: 领取优惠券：同用户同模板限领一次，限量模板领完即止
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+  /api/v1/coupons/:
+    get:
+      operationId: api_v1_coupons_list
+      description: 查询集固定 filter(user=request.user)，不存在换 user_id 看别人券的入口。usable 与 unusable_reason
+        由服务端按小计、状态与有效期统一判定。
+      summary: 我的优惠券：只查本人，按小计给出适用性与不可用原因
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: subtotal
+        schema:
+          type: string
+        description: 当前订单小计；传入后每张券会带 usable / unusable_reason / discount_preview
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCouponList'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: api_v1_notifications_list
+      description: 排序固定为 ID 倒序（新通知在前）。查询集固定 filter(user=request.user)，不存在换 user_id
+        看别人通知的入口。is_read 传入非 true/false 返回 400。
+      summary: 通知列表：只查本人，可按已读状态过滤
+      parameters:
+      - in: query
+        name: is_read
+        schema:
+          type: boolean
+        description: true 只看已读，false 只看未读，留空返回全部
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: api_v1_notifications_read_create
+      description: 用 read_at IS NULL 条件更新，因此重复已读不会刷新已读时间、不改变未读数；响应带回最新 unread_count，前端无需自行减一。
+      summary: 单条已读：他人与不存在的通知同为 404，重复已读 changed=false
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkRead'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: api_v1_notifications_read_all_create
+      description: through_id 是调用方当前列表的最大 ID。服务端只更新 user=本人 AND read_at IS NULL AND
+        id <= through_id，因此在调用与写入之间新到的通知仍保持未读。缺少或非正整数返回 400 INVALID_THROUGH_ID。
+      summary: 批量已读：必须带 through_id，截止 ID 之后的新通知不被误标
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllResponse'
+          description: ''
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: api_v1_notifications_unread_count_retrieve
+      description: 前端不要自行加减；列表与徽标都以后端返回的 unread_count 为准。
+      summary: 未读数：与列表 is_read=false 使用同一查询条件
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+  /api/v1/orders/:
+    get:
+      operationId: api_v1_orders_list
+      description: 排序固定为创建时间倒序。查询他人订单不可能：过滤条件里带 user，不存在「换个 user_id 就能看别人订单」的入口。status
+        传入非法值返回 400 INVALID_ORDER_STATUS。
+      summary: 订单列表：只返回本人订单，可按状态筛选
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: 按状态筛选：pending_payment / paid / shipped / completed / cancelled
+          / closed，留空返回全部
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderSummaryList'
+          description: ''
+  /api/v1/orders/{order_no}/:
+    get:
+      operationId: api_v1_orders_retrieve
+      description: 详情里的商品标题、规格、单价与收货地址都来自下单当时的快照，之后改商品或改地址都不会回溯。events 是按发生顺序排列的状态日志，每条带来源（用户操作
+        / 系统任务）。
+      summary: 订单详情：快照字段 + 状态日志，他人订单返回 404
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/v1/orders/{order_no}/cancel/:
+    post:
+      operationId: api_v1_orders_cancel_create
+      description: 只有 pending_payment 的订单可以取消；取消后状态变为 cancelled，占用库存原子退回，响应里 stock_released=true。重复取消返回同一订单且
+        stock_released=false，不会二次释放；已关闭的订单返回 409 ORDER_NOT_CANCELLABLE；他人订单与不存在的订单同样返回
+        404。
+      summary: 取消待支付订单：释放占用库存，重复取消幂等
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{order_no}/confirm-receipt/:
+    post:
+      operationId: api_v1_orders_confirm_receipt_create
+      description: 只能确认自己名下、且已经发货的订单：他人订单与不存在的订单同样 404，未发货（待支付 / 已支付 / 已取消 / 已关闭）返回
+        409 ORDER_NOT_CONFIRMABLE。重复确认返回 200 且 changed=false，不会追加第二条事件；确认收货不动库存。每次成功确认写一条
+        completed 状态日志与一条 order.confirm_receipt 审计记录。
+      summary: 确认收货：仅本人可确认本人已发货订单，shipped → completed
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{order_no}/items/{item_id}/reviews/:
+    post:
+      operationId: api_v1_orders_items_reviews_create
+      description: 只有本人名下、状态为 completed 的订单项可以评价。他人订单与不存在订单同样 404 ORDER_NOT_FOUND；订单项不属于该订单返回
+        404 ORDER_ITEM_NOT_FOUND；未支付/未完成/已取消/已关闭返回 409 ORDER_NOT_COMPLETED；同一订单项重复或并发提交返回
+        409 REVIEW_ALREADY_EXISTS。rating 必须是 1 至 5 的整数，content 最多 1000 字且按纯文本保存。提交后状态为
+        pending，需运营审核后才会公开。
+      summary: 提交订单项评价：仅本人已完成订单可评价，同订单项只允许一条
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+  /api/v1/orders/{order_no}/mock-payments/:
+    post:
+      operationId: api_v1_orders_mock_payments_create
+      description: 全程不发生资金交易，响应里 is_mock 恒为 true。result=success 时订单转 paid 并同时扣减 stock_total
+        与 stock_reserved；result=failed / cancelled 只写流水，订单仍为 pending_payment、库存不变。金额只从订单读取，请求体里的
+        amount 一律忽略。订单已过期会先被就地关闭并返回 409 ORDER_EXPIRED；非待支付状态返回 409 ORDER_NOT_PAYABLE；他人订单与不存在的订单同样
+        404。
+      summary: 模拟支付：成功/失败/中止三选一，金额由订单决定，重复成功只有一个副作用
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: 幂等键（必填）；同键同参重放返回原流水，同键异参返回 409 IDEMPOTENCY_CONFLICT
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+          description: ''
+  /api/v1/orders/{order_no}/ship/:
+    post:
+      operationId: api_v1_orders_ship_create
+      description: 只有运营（role=operator/admin）可以发货，普通用户 403 FORBIDDEN，未登录 401。只有 paid
+        的订单可以发货：其余状态返回 409 ORDER_NOT_SHIPPABLE；已发货的单重复调用返回 200 且 changed=false，不会追加第二条事件。本接口不发生资金交易，也不采集物流单号（I05
+        不做物流接口）；发货不动库存——支付成功时件数已从 stock_total 与 stock_reserved 转出。每次成功发货写一条 shipped
+        状态日志与一条 order.ship 审计记录。
+      summary: 运营模拟发货：仅运营可调用，paid → shipped，重复发货幂等
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
   /api/v1/pages/{slug}/:
     get:
       operationId: api_v1_pages_retrieve
@@ -381,6 +879,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ContentPage'
+          description: ''
+  /api/v1/payments/:
+    get:
+      operationId: api_v1_payments_list
+      description: 按发生时间倒序分页。查询集固定带 order__user=request.user，他人的流水不会出现在列表里；显式传 order_no
+        时先校验归属，他人订单与不存在的订单同样返回 404 ORDER_NOT_FOUND。响应里 is_mock 恒为 true，金额是订单快照的应付金额，前端不得重算。
+      summary: 交易记录：只返回本人流水，可按订单号筛选
+      parameters:
+      - in: query
+        name: order_no
+        schema:
+          type: string
+        description: 只看某一单的流水；他人的单号与不存在的单号同样返回 404
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPaymentAttemptList'
           description: ''
   /api/v1/products/:
     get:
@@ -450,6 +983,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductDetail'
+          description: ''
+  /api/v1/products/{id}/review-summary/:
+    get:
+      operationId: api_v1_products_review_summary_retrieve
+      description: review_count 为已通过评价数；rating_average 为这些评价的算术平均，保留两位小数。没有任何已通过评价时返回
+        0.00 / 0。商品不存在或已下架返回 404 NOT_FOUND。
+      summary: 商品评价汇总：只统计已通过项
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+          description: ''
+  /api/v1/products/{id}/reviews/:
+    get:
+      operationId: api_v1_products_reviews_retrieve
+      description: 只返回 status=approved 的评价，按提交时间倒序；待审与已拒绝的评价不出现。商品不存在或已下架返回 404 NOT_FOUND。响应不包含订单号、用户
+        ID、拒绝理由与审核人；用户名字段已脱敏。
+      summary: 商品公开评价列表：只含已通过项
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicReview'
           description: ''
   /api/v1/users/me/:
     get:
@@ -847,6 +1436,119 @@ components:
       required:
       - slug
       - title
+    Coupon:
+      type: object
+      description: |-
+        用户券：状态、有效期、适用性与可优惠金额。
+
+        ``usable`` / ``unusable_reason`` 由服务端按当前小计计算，前端不得自行判断。
+      properties:
+        id:
+          type: string
+        coupon_no:
+          type: string
+        template_id:
+          type: string
+        template_name:
+          type: string
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        min_spend:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        status:
+          type: string
+        status_display:
+          type: string
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        usable:
+          type: boolean
+        unusable_reason:
+          type: string
+        discount_preview:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - coupon_no
+      - discount_amount
+      - discount_preview
+      - id
+      - min_spend
+      - status
+      - status_display
+      - template_id
+      - template_name
+      - unusable_reason
+      - usable
+      - valid_from
+      - valid_until
+    CouponTemplate:
+      type: object
+      description: 模板列表行：带当前用户是否已领、是否可领与不可领原因。
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        min_spend:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total_quantity:
+          type: integer
+        issued_count:
+          type: integer
+        remaining:
+          type: integer
+        is_active:
+          type: boolean
+        claim_start:
+          type: string
+          format: date-time
+          nullable: true
+        claim_end:
+          type: string
+          format: date-time
+          nullable: true
+        valid_days:
+          type: integer
+        claimed:
+          type: boolean
+        claimable:
+          type: boolean
+        claim_block_reason:
+          type: string
+      required:
+      - claim_block_reason
+      - claim_end
+      - claim_start
+      - claimable
+      - claimed
+      - description
+      - discount_amount
+      - id
+      - is_active
+      - issued_count
+      - min_spend
+      - name
+      - remaining
+      - total_quantity
+      - valid_days
     CsrfResult:
       type: object
       properties:
@@ -871,6 +1573,518 @@ components:
           type: boolean
       required:
       - logged_out
+    MarkRead:
+      type: object
+      description: 单条已读的响应：带回通知体与最新未读数，前端不用再算。
+      properties:
+        id:
+          type: string
+        changed:
+          type: boolean
+        unread_count:
+          type: integer
+        notification:
+          $ref: '#/components/schemas/Notification'
+      required:
+      - changed
+      - id
+      - notification
+      - unread_count
+    MockPaymentRequestRequest:
+      type: object
+      description: '``POST /orders/<order_no>/mock-payments/`` 的请求体。'
+      properties:
+        result:
+          $ref: '#/components/schemas/ResultEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 120
+      required:
+      - result
+    Notification:
+      type: object
+      description: 单条通知：标题/正文/分类/跳转为快照，``is_read`` 由 ``read_at`` 推导。
+      properties:
+        id:
+          type: string
+        event_key:
+          type: string
+        category:
+          type: string
+        category_display:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type: string
+        order_no:
+          type: string
+        coupon_no:
+          type: string
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - body
+      - category
+      - category_display
+      - coupon_no
+      - created_at
+      - event_key
+      - id
+      - is_read
+      - link
+      - order_no
+      - read_at
+      - title
+    Order:
+      type: object
+      description: 订单详情：金额、地址快照与订单项都来自下单当时的副本。
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        coupon_no:
+          type: string
+        coupon_title:
+          type: string
+        address:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancel_reason:
+          type: string
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          description: 当前操作者可执行的动作（pay/cancel/ship/confirm_receipt）；为空表示没有可用按钮
+        changed:
+          type: boolean
+          default: false
+        replayed:
+          type: boolean
+          default: false
+        stock_released:
+          type: boolean
+          default: false
+      required:
+      - address
+      - allowed_actions
+      - cancelled_at
+      - closed_at
+      - created_at
+      - discount_amount
+      - expires_at
+      - id
+      - items
+      - order_no
+      - payable_amount
+      - shipping_amount
+      - status
+      - status_display
+      - subtotal
+    OrderCancelRequestRequest:
+      type: object
+      description: '``POST /orders/<order_no>/cancel/`` 的请求体；原因只做留痕，不影响状态机。'
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 120
+    OrderCreateRequestRequest:
+      type: object
+      description: |-
+        ``POST /checkout/orders/`` 的请求体。
+
+        ``items`` 省略时取购物车勾选项；``expected_total`` 与服务端重算不一致则 409；
+        ``idempotency_key`` 也可以放在 ``Idempotency-Key`` 请求头里（头优先）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLineInputRequest'
+        address_id:
+          type: string
+          nullable: true
+        expected_total:
+          type: string
+          nullable: true
+        coupon_id:
+          type: string
+          nullable: true
+        idempotency_key:
+          type: string
+          nullable: true
+          maxLength: 64
+    OrderDetail:
+      type: object
+      description: '``GET /orders/<order_no>/``：详情比创建响应多一段状态日志。'
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        coupon_no:
+          type: string
+        coupon_title:
+          type: string
+        address:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancel_reason:
+          type: string
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          description: 当前操作者可执行的动作（pay/cancel/ship/confirm_receipt）；为空表示没有可用按钮
+        changed:
+          type: boolean
+          default: false
+        replayed:
+          type: boolean
+          default: false
+        stock_released:
+          type: boolean
+          default: false
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+      required:
+      - address
+      - allowed_actions
+      - cancelled_at
+      - closed_at
+      - created_at
+      - discount_amount
+      - events
+      - expires_at
+      - id
+      - items
+      - order_no
+      - payable_amount
+      - shipping_amount
+      - status
+      - status_display
+      - subtotal
+    OrderEvent:
+      type: object
+      description: 状态日志一行：谁在什么时候把订单从哪个状态推到哪个状态。
+      properties:
+        id:
+          type: integer
+        event_type:
+          type: string
+        event_type_display:
+          type: string
+        from_status:
+          type: string
+        to_status:
+          type: string
+        to_status_display:
+          type: string
+        source:
+          type: string
+        source_display:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - event_type
+      - event_type_display
+      - from_status
+      - id
+      - source
+      - source_display
+      - to_status
+      - to_status_display
+    OrderItem:
+      type: object
+      description: 订单项只输出快照字段，不回读商品当前信息。
+      properties:
+        id:
+          type: integer
+        sku_id:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: {}
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+        line_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        review:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: 本人对这条订单项的评价摘要；未评价为 null
+        can_review:
+          type: boolean
+          description: 能否提交评价：本人 + 已完成 + 尚未评价，由服务端判定
+      required:
+      - attributes
+      - can_review
+      - id
+      - line_amount
+      - product_title
+      - quantity
+      - review
+      - sku_code
+      - sku_id
+      - unit_price
+    OrderShipRequestRequest:
+      type: object
+      description: |-
+        ``POST /orders/<order_no>/ship/`` 的请求体（仅运营）。
+
+        I05 不做物流单号与承运商接口，``note`` 只作为发货留痕写进状态日志与审计。
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 120
+    OrderSummary:
+      type: object
+      description: '``GET /orders/`` 的列表行；``titles`` 只取前三件商品，足够辨认订单。'
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        item_count:
+          type: integer
+        titles:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - cancelled_at
+      - closed_at
+      - created_at
+      - expires_at
+      - id
+      - item_count
+      - order_no
+      - payable_amount
+      - status
+      - status_display
+      - titles
+    PaginatedCouponList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedCouponTemplateList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponTemplate'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedNotificationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedOrderSummaryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedPaymentAttemptList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAttempt'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
     PaginatedProductListList:
       type: object
       properties:
@@ -884,6 +2098,25 @@ components:
           type: integer
         total:
           type: integer
+    PaginatedPublicReview:
+      type: object
+      description: 公开评价列表的分页信封（与 ``StandardPagination`` 输出一致）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicReview'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
     PatchedAddressRequest:
       type: object
       description: Address payload; ``user`` is always taken from the session, never
@@ -938,6 +2171,50 @@ components:
           format: email
           title: 邮箱
           maxLength: 254
+    PaymentAttempt:
+      type: object
+      description: 一条模拟流水：金额来自订单，``is_mock`` 恒为 true。
+      properties:
+        id:
+          type: string
+        attempt_no:
+          type: string
+        order_no:
+          type: string
+        order_status:
+          type: string
+        order_status_display:
+          type: string
+        result:
+          type: string
+        result_display:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        is_mock:
+          type: boolean
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+          default: false
+      required:
+      - amount
+      - attempt_no
+      - created_at
+      - id
+      - is_mock
+      - note
+      - order_no
+      - order_status
+      - order_status_display
+      - result
+      - result_display
     ProductDetail:
       type: object
       description: Card payload for lists; price range and cover are computed from
@@ -1022,7 +2299,6 @@ components:
           title: 排序
       required:
       - id
-      - path
     ProductList:
       type: object
       description: Card payload for lists; price range and cover are computed from
@@ -1072,6 +2348,209 @@ components:
       - price_min
       - slug
       - title
+    PublicReview:
+      type: object
+      description: |-
+        商品页公开评价：**不返回**订单号、用户 ID、拒绝理由与审核人等内部字段。
+
+        ``content`` 按纯文本原样输出（不做 HTML 转义或标签解析），前端用文本插值显示，
+        因此 ``<script>`` 只会显示成文字。
+      properties:
+        id:
+          type: string
+        rating:
+          type: integer
+        content:
+          type: string
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        reviewer:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - content
+      - created_at
+      - id
+      - product_title
+      - rating
+      - reviewer
+      - sku_code
+    Quote:
+      type: object
+      description: '``POST /checkout/quote/`` 的响应体，同时作为 OpenAPI 契约。'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+        item_count:
+          type: integer
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        address:
+          allOf:
+          - $ref: '#/components/schemas/QuoteAddress'
+          nullable: true
+        coupon:
+          allOf:
+          - $ref: '#/components/schemas/Coupon'
+          nullable: true
+        coupon_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+        can_submit:
+          type: boolean
+        blocking_reasons:
+          type: array
+          items:
+            type: string
+      required:
+      - address
+      - blocking_reasons
+      - can_submit
+      - discount_amount
+      - item_count
+      - items
+      - payable_amount
+      - shipping_amount
+      - subtotal
+    QuoteAddress:
+      type: object
+      properties:
+        id:
+          type: string
+        recipient:
+          type: string
+        phone:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        detail:
+          type: string
+        full_address:
+          type: string
+      required:
+      - city
+      - detail
+      - district
+      - full_address
+      - id
+      - phone
+      - province
+      - recipient
+    QuoteLine:
+      type: object
+      properties:
+        sku_id:
+          type: string
+        product_id:
+          type: string
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: {}
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+        line_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        available:
+          type: boolean
+        unavailable_reason:
+          type: string
+      required:
+      - attributes
+      - available
+      - line_amount
+      - product_id
+      - product_title
+      - quantity
+      - sku_code
+      - sku_id
+      - unavailable_reason
+      - unit_price
+    QuoteLineInputRequest:
+      type: object
+      properties:
+        sku_id:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - quantity
+      - sku_id
+    QuoteRequestRequest:
+      type: object
+      description: '``items`` 省略时按购物车勾选项报价；``expected_total`` 用于 409 比对。'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLineInputRequest'
+        address_id:
+          type: string
+          nullable: true
+        expected_total:
+          type: string
+          nullable: true
+        coupon_id:
+          type: string
+          nullable: true
+    ReadAllRequestRequest:
+      type: object
+      description: 批量已读请求：``through_id`` 必填，是调用方当前列表的最大 ID。
+      properties:
+        through_id:
+          type: integer
+          minimum: 1
+      required:
+      - through_id
+    ReadAllResponse:
+      type: object
+      properties:
+        marked:
+          type: integer
+        unread_count:
+          type: integer
+        through_id:
+          type: integer
+      required:
+      - marked
+      - through_id
+      - unread_count
     Readiness:
       type: object
       properties:
@@ -1107,6 +2586,90 @@ components:
       required:
       - password
       - username
+    ResultEnum:
+      enum:
+      - success
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `success` - 模拟支付成功
+        * `failed` - 模拟支付失败
+        * `cancelled` - 用户中止支付
+    Review:
+      type: object
+      description: 提交后的评价：状态与拒绝理由都返回，供订单页显示审核进度。
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        order_item_id:
+          type: string
+        product_id:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        rating:
+          type: integer
+        content:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        reject_reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - content
+      - created_at
+      - id
+      - order_item_id
+      - order_no
+      - product_id
+      - product_title
+      - rating
+      - reject_reason
+      - reviewed_at
+      - sku_code
+      - status
+      - status_display
+    ReviewCreateRequestRequest:
+      type: object
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        content:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - rating
+    ReviewSummary:
+      type: object
+      description: 商品评价汇总：只统计已通过项。
+      properties:
+        rating_average:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+        review_count:
+          type: integer
+      required:
+      - rating_average
+      - review_count
     RoleEnum:
       enum:
       - user
@@ -1135,6 +2698,13 @@ components:
       required:
       - password
       - username
+    UnreadCount:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+      required:
+      - unread_count
     User:
       type: object
       properties:
