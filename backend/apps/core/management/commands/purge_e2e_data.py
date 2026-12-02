@@ -47,7 +47,18 @@ from apps.reviews.models import Review
 
 # 与 frontend/e2e/*.spec.ts 里 uniqueUsername('<prefix>') 的取值保持一致；
 # 新增用例若用了新前缀，两处要一起改，否则清理会漏。
-E2E_PREFIXES = ("e2e", "addr", "mob", "cart", "order", "coupon", "pay", "flow", "notif")
+E2E_PREFIXES = (
+    "e2e",
+    "addr",
+    "mob",
+    "cart",
+    "order",
+    "coupon",
+    "pay",
+    "flow",
+    "notif",
+    "review",
+)
 
 PENDING = Order.Status.PENDING_PAYMENT
 STOCK_CONSUMED = (Order.Status.PAID, Order.Status.SHIPPED, Order.Status.COMPLETED)

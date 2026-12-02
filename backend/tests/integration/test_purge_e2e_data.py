@@ -165,6 +165,30 @@ def test_int_purge_07_unknown_prefix_is_rejected():
     assert User.objects.filter(pk=user.pk).exists()
 
 
+def test_int_purge_09_every_spec_prefix_is_registered():
+    """[INT-PURGE-09][I08-T03] e2e 里用的用户名前缀都已登记白名单。
+
+    `review.spec.ts` 最初用了 `review` 前缀而没登记，跑完 E2E 会留下账号；
+    这条用例直接扫 spec 文件，新增用例忘了改白名单就会被挡住。
+    """
+    import re
+    from pathlib import Path
+
+    from apps.core.management.commands.purge_e2e_data import E2E_PREFIXES
+
+    e2e_dir = Path(__file__).resolve().parents[3] / "frontend" / "e2e"
+    used: set[str] = set()
+    for path in e2e_dir.glob("*.ts"):
+        used |= set(
+            re.findall(
+                r"uniqueUsername\(\s*['\"]([a-z0-9]+)['\"]", path.read_text(encoding="utf-8")
+            )
+        )
+
+    assert used, "没有扫到任何 uniqueUsername('...') 前缀，正则或目录结构变了"
+    assert used <= set(E2E_PREFIXES), f"未登记的前缀：{sorted(used - set(E2E_PREFIXES))}"
+
+
 def test_int_purge_08_clears_notifications_and_coupon_events():
     """[INT-PURGE-08][I07-T02] 通知、投递任务、领券事件随 E2E 用户一起清干净。"""
     from apps.coupons.services import claim_coupon
