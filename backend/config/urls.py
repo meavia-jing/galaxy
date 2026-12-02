@@ -18,6 +18,7 @@ api_v1 = [
     path("", include("apps.coupons.urls")),
     path("", include("apps.orders.urls")),
     path("", include("apps.payments.urls")),
+    path("", include("apps.notifications.urls")),
     path("", include("apps.cms.urls")),
 ]
 

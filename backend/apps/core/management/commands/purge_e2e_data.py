@@ -39,13 +39,14 @@ from django.db.models.functions import Greatest
 from apps.accounts.models import Address, AuditLog, User
 from apps.cart.models import CartItem
 from apps.catalog.models import SKU
-from apps.coupons.models import Coupon, CouponTemplate
+from apps.coupons.models import Coupon, CouponEvent, CouponTemplate
+from apps.notifications.models import Notification, NotificationOutbox
 from apps.orders.models import Order, OrderEvent
 from apps.payments.models import PaymentAttempt
 
 # 与 frontend/e2e/*.spec.ts 里 uniqueUsername('<prefix>') 的取值保持一致；
 # 新增用例若用了新前缀，两处要一起改，否则清理会漏。
-E2E_PREFIXES = ("e2e", "addr", "mob", "cart", "order", "coupon", "pay", "flow")
+E2E_PREFIXES = ("e2e", "addr", "mob", "cart", "order", "coupon", "pay", "flow", "notif")
 
 PENDING = Order.Status.PENDING_PAYMENT
 STOCK_CONSUMED = (Order.Status.PAID, Order.Status.SHIPPED, Order.Status.COMPLETED)
@@ -105,6 +106,9 @@ def collect_targets(prefixes=E2E_PREFIXES) -> dict:
         "coupon_pks": list(Coupon.objects.filter(user_id__in=pks).values_list("pk", flat=True)),
         "address_count": Address.objects.filter(user_id__in=pks).count(),
         "cart_count": CartItem.objects.filter(user_id__in=pks).count(),
+        "notification_count": Notification.objects.filter(user_id__in=pks).count(),
+        "outbox_count": NotificationOutbox.objects.filter(user_id__in=pks).count(),
+        "coupon_event_count": CouponEvent.objects.filter(user_id__in=pks).count(),
     }
 
 
@@ -128,6 +132,12 @@ def purge(targets: dict) -> dict:
         OrderEvent.objects.filter(order__in=orders).delete()
         orders.delete()
 
+        # 通知与投递任务都挂在用户上（CASCADE），但显式删是为了能在摘要里报数量；
+        # 领券事件同理，它挂在券上，删除券之前先删干净。
+        Notification.objects.filter(user_id__in=user_pks).delete()
+        NotificationOutbox.objects.filter(user_id__in=user_pks).delete()
+        CouponEvent.objects.filter(user_id__in=user_pks).delete()
+
         _restore_issued_counts(coupons)
         coupons.delete()
 
@@ -142,6 +152,9 @@ def purge(targets: dict) -> dict:
         "coupons": len(targets["coupon_pks"]),
         "addresses": targets["address_count"],
         "cart_items": targets["cart_count"],
+        "notifications": targets["notification_count"],
+        "outbox": targets["outbox_count"],
+        "coupon_events": targets["coupon_event_count"],
         **restored,
     }
 
@@ -185,6 +198,9 @@ class Command(BaseCommand):
             "优惠券": len(targets["coupon_pks"]),
             "地址": targets["address_count"],
             "购物车行": targets["cart_count"],
+            "通知": targets["notification_count"],
+            "投递任务": targets["outbox_count"],
+            "领券事件": targets["coupon_event_count"],
         }
         summary = "，".join(f"{name} {value}" for name, value in counts.items())
 

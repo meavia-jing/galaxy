@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.coupons",
     "apps.orders",
     "apps.payments",
+    "apps.notifications",
     "apps.core",
 ]
 

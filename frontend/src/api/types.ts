@@ -1,6 +1,13 @@
 import type { Coupon } from './couponTypes'
 
 export type { Coupon, CouponStatus, CouponTemplate } from './couponTypes'
+export type {
+  MarkReadResult,
+  NotificationCategory,
+  NotificationItem,
+  ReadAllResult,
+  UnreadCount,
+} from './notificationTypes'
 
 export interface Category {
   id: string

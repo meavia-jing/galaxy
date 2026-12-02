@@ -5,7 +5,7 @@
 """
 from django.contrib import admin
 
-from .models import Coupon, CouponTemplate
+from .models import Coupon, CouponEvent, CouponTemplate
 
 
 @admin.register(CouponTemplate)
@@ -62,4 +62,35 @@ class CouponAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         # 券只能由领券流程产生，后台手工新增会绕开模板限量与唯一索引。
+        return False
+
+
+@admin.register(CouponEvent)
+class CouponEventAdmin(admin.ModelAdmin):
+    """领券事件只读：它是通知消费者的输入，后台不得改历史。
+
+    也不允许删除——删掉事件等于让已经发生的领取「没有通知依据」，
+    清理演示数据走 ``purge_e2e_data``，而不是在后台逐行操作。
+    """
+
+    list_display = ("id", "event_type", "coupon_no", "user", "created_at")
+    list_filter = ("event_type",)
+    search_fields = ("event_key", "coupon__coupon_no", "user__username")
+    readonly_fields = (
+        "coupon",
+        "user",
+        "event_key",
+        "event_type",
+        "payload",
+        "created_at",
+    )
+
+    @admin.display(description="券号")
+    def coupon_no(self, obj):
+        return obj.coupon.coupon_no
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

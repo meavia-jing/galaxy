@@ -6,10 +6,11 @@ from io import StringIO
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.cart.models import CartItem
-from apps.coupons.models import Coupon
+from apps.coupons.models import Coupon, CouponEvent
 from apps.orders.models import Order
 from apps.payments.models import PaymentAttempt
 from tests.support.coupon_fixtures import (
@@ -162,3 +163,33 @@ def test_int_purge_07_unknown_prefix_is_rejected():
 
     assert "未登记的前缀" in output
     assert User.objects.filter(pk=user.pk).exists()
+
+
+def test_int_purge_08_clears_notifications_and_coupon_events():
+    """[INT-PURGE-08][I07-T02] 通知、投递任务、领券事件随 E2E 用户一起清干净。"""
+    from apps.coupons.services import claim_coupon
+    from apps.notifications.models import Notification, NotificationOutbox
+    from apps.notifications.services import consume
+
+    user = make_user(prefix="notif")
+    template = make_template()
+    claim_coupon(user, template.pk)
+    Order.objects.create(
+        user=user,
+        subtotal="10.00",
+        discount_amount="0.00",
+        shipping_amount="0.00",
+        payable_amount="10.00",
+    )
+    consume(now=timezone.now())
+    assert Notification.objects.filter(user=user).exists()
+    assert NotificationOutbox.objects.filter(user=user).exists()
+
+    output = run("--confirm")
+
+    assert "通知 1" in output
+    assert not Notification.objects.filter(user_id=user.pk).exists()
+    assert not NotificationOutbox.objects.filter(user_id=user.pk).exists()
+    assert not CouponEvent.objects.filter(user_id=user.pk).exists()
+    template.refresh_from_db()
+    assert template.issued_count == 0

@@ -1,6 +1,15 @@
-"""优惠券模板与用户券（I06）。
+"""优惠券模板、用户券（I06）与领券事件（I07-T02）。
 
-两条与金额直接相关的约束：
+三条与金额、事务和事件相关的约束：
+
+1. **领券事件与领取同事务**：``CouponEvent`` 只由 ``services.claim_coupon()`` 在
+   领取的同一个 ``transaction.atomic()`` 内写入，领取回滚事件同滚，
+   所以「业务回滚不生成通知」在事件源这一层就成立。
+2. **模板发券后规则冻结**：只要 ``issued_count > 0``，面额、门槛、总量、领取窗口与
+   有效天数都不允许再改——否则已领券用户看到的金额会随后台一次编辑漂移。
+3. **用户券只有一张状态机**：``unused -> locked -> used``，另有一条 ``unused/locked
+   -> expired``。过期不按定时任务判定，而是在每次使用/释放时用服务端当前时间判定，
+   避免「定时任务没跑，过期券还能用」。
 
 1. **模板发券后规则冻结**：只要 ``issued_count > 0``，面额、门槛、总量、领取窗口与
    有效天数都不允许再改——否则已领券用户看到的金额会随后台一次编辑漂移。
@@ -207,3 +216,48 @@ class Coupon(models.Model):
     @property
     def display_status_text(self) -> str:
         return dict(self.Status.choices).get(self.display_status, "")
+
+
+class CouponEvent(models.Model):
+    """领券事件日志（I07-T02）。
+
+    与 ``orders.OrderEvent`` 同构，但只管优惠券：
+
+    1. **随领取事务落库**：只在 ``services.claim_coupon()`` 的 ``transaction.atomic()``
+       内、券创建之后写入；领取回滚则事件同滚；
+    2. **``event_key`` 唯一**：由「券号 + 事件类型」确定性推导，重复执行撞唯一键会
+       整笔回滚，库里长不出第二条「同一张券的领取事件」；
+    3. **不可变**：本表只追加，不更新、不删除；投递状态在
+       ``notifications.NotificationOutbox``，不在这里加列。
+
+    消费者（I07）通过 ``id > 发布切点`` 只消费上线之后的新事件。
+    """
+
+    class Type(models.TextChoices):
+        CLAIMED = "claimed", "领取成功"
+
+    coupon = models.ForeignKey(
+        Coupon, on_delete=models.CASCADE, related_name="events", verbose_name="优惠券"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="coupon_events",
+        verbose_name="用户",
+    )
+    event_key = models.CharField("事件键", max_length=96, unique=True)
+    event_type = models.CharField(
+        "事件类型", max_length=20, choices=Type.choices, default=Type.CLAIMED
+    )
+    payload = models.JSONField("附加信息", default=dict, blank=True)
+    created_at = models.DateTimeField("发生时间", auto_now_add=True)
+
+    class Meta:
+        db_table = "coupons_coupon_event"
+        verbose_name = "领券事件"
+        verbose_name_plural = "领券事件"
+        ordering = ["id"]
+        indexes = [models.Index(fields=["coupon", "id"], name="coupon_event_coupon_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.event_key}"

@@ -15,6 +15,7 @@ from rest_framework import status
 
 from common.exceptions import BusinessError
 
+from .events import record_claim_event
 from .models import Coupon, CouponTemplate
 
 CENT = Decimal("0.01")
@@ -266,6 +267,8 @@ def claim_coupon(user, template_id) -> Coupon:
                 valid_from=now,
                 valid_until=now + timedelta(days=template.valid_days),
             )
+            # 与领取同一个事务：领取回滚则事件同滚，因此业务回滚不会留下通知依据。
+            record_claim_event(coupon)
             CouponTemplate.objects.filter(pk=template.pk).update(
                 issued_count=F("issued_count") + 1
             )
