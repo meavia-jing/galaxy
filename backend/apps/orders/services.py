@@ -17,11 +17,11 @@ from rest_framework import status
 from apps.accounts.models import Address
 from apps.cart.models import MAX_QUANTITY, MIN_QUANTITY, CartItem
 from apps.catalog.models import SKU
+from apps.coupons.services import coupon_payload, list_coupons, resolve_coupon_for_quote
 from common.exceptions import BusinessError
 
-# 架构 §1：订单不拆单，运费固定 0.00；优惠券在 I06 之前恒为 0.00。
+# 架构 §1：订单不拆单，运费固定 0.00；优惠金额由 I06 的券计算给出。
 SHIPPING_AMOUNT = Decimal("0.00")
-DISCOUNT_AMOUNT = Decimal("0.00")
 CENT = Decimal("0.01")
 
 
@@ -114,8 +114,13 @@ def _address_payload(address: Address | None):
     }
 
 
-def build_quote(user, *, items=None, address_id=None, expected_total=None) -> dict:
-    """返回报价体（Decimal 未转字符串，由序列化器统一成两位小数字符串）。"""
+def build_quote(
+    user, *, items=None, address_id=None, expected_total=None, coupon_id=None
+) -> dict:
+    """返回报价体（Decimal 未转字符串，由序列化器统一成两位小数字符串）。
+
+    ``coupon_id`` 只接受一个：I06 明确不做叠加，每单最多一张券。
+    """
     lines = _cart_lines(user, items)
     address = _load_address(user, address_id)
 
@@ -155,18 +160,20 @@ def build_quote(user, *, items=None, address_id=None, expected_total=None) -> di
         )
 
     subtotal = _money(subtotal)
-    payable = _money(subtotal - DISCOUNT_AMOUNT + SHIPPING_AMOUNT)
+    selected_coupon, discount_amount = resolve_coupon_for_quote(user, coupon_id, subtotal)
+    payable = _money(subtotal - discount_amount + SHIPPING_AMOUNT)
 
     expected = _parse_expected_total(expected_total)
     if expected is not None and expected != payable:
         # fields 保留最新金额：前端不必再多打一次接口就能提示「原来多少、现在多少」。
         raise BusinessError(
             "PRICE_CHANGED",
-            "商品价格或可售状态已变化，请确认最新金额后再提交",
+            "商品价格或优惠金额已变化，请确认最新金额后再提交",
             status.HTTP_409_CONFLICT,
             fields={
                 "expected_total": str(expected),
                 "subtotal": str(subtotal),
+                "discount_amount": str(discount_amount),
                 "shipping_amount": str(SHIPPING_AMOUNT),
                 "payable_amount": str(payable),
             },
@@ -179,10 +186,16 @@ def build_quote(user, *, items=None, address_id=None, expected_total=None) -> di
         "items": quoted_items,
         "item_count": sum(item["quantity"] for item in quoted_items if item["available"]),
         "subtotal": subtotal,
-        "discount_amount": DISCOUNT_AMOUNT,
+        "discount_amount": discount_amount,
         "shipping_amount": SHIPPING_AMOUNT,
         "payable_amount": payable,
         "address": _address_payload(address),
+        "coupon": (
+            None
+            if selected_coupon is None
+            else coupon_payload(selected_coupon, subtotal=subtotal)
+        ),
+        "coupon_options": list_coupons(user, subtotal=subtotal),
         "can_submit": not blocking,
         "blocking_reasons": blocking,
     }

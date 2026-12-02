@@ -33,6 +33,7 @@ from rest_framework import status
 
 from apps.accounts.audit import record_audit
 from apps.catalog.models import SKU
+from apps.coupons.services import release_coupon_for_order
 from common.exceptions import BusinessError
 
 from .events import record_event
@@ -145,6 +146,8 @@ def cancel_order(user, order_no: str, *, reason: str = "") -> tuple[Order, bool]
             return order, False
 
         _release_stock(order)
+        # 与库存同事务释放券：未过期回 unused、已过期回 expired，只释放一次。
+        release_coupon_for_order(order)
         order.refresh_from_db()
         # 只有这里（状态确实由本次迁移）才记事件，重复取消不会多出一条。
         record_event(
@@ -316,6 +319,7 @@ def close_if_expired(order: Order, *, now=None, trigger: str = "scheduler") -> b
     if not _move_out_of_pending(order, to_status=Order.Status.CLOSED, closed_at=moment):
         return False
     _release_stock(order)
+    release_coupon_for_order(order)
     order.refresh_from_db()
     record_event(
         order,

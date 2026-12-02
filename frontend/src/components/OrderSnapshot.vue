@@ -9,6 +9,8 @@ defineProps<{
   shippingAmount: string
   discountAmount: string
   payableAmount: string
+  couponNo?: string
+  couponTitle?: string
 }>()
 
 function lineLabel(attributes: Record<string, string>): string {
@@ -41,6 +43,9 @@ function lineLabel(attributes: Record<string, string>): string {
       <div><dt>优惠</dt><dd>-¥{{ formatPrice(discountAmount) }}</dd></div>
       <div class="snapshot__total"><dt>应付</dt><dd>¥{{ formatPrice(payableAmount) }}</dd></div>
     </dl>
+    <p v-if="couponTitle || couponNo" class="snapshot__meta" data-test="order-coupon">
+      优惠券：{{ couponTitle || '优惠券' }}<template v-if="couponNo"> · {{ couponNo }}</template>
+    </p>
     <p class="snapshot__meta">
       以上标题、规格与单价都是下单当时的快照，之后商品改价改名不会回溯。
     </p>

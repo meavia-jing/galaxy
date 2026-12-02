@@ -1,3 +1,7 @@
+import type { Coupon } from './couponTypes'
+
+export type { Coupon, CouponStatus, CouponTemplate } from './couponTypes'
+
 export interface Category {
   id: string
   name: string
@@ -169,12 +173,17 @@ export interface Quote {
   address: QuoteAddress | null
   can_submit: boolean
   blocking_reasons: string[]
+  /** 本单选中的券；旧版后端不返回时为 null。 */
+  coupon?: Coupon | null
+  /** 当前小计下可选的券；不可用的也在这里，带具体原因。 */
+  coupon_options?: Coupon[]
 }
 
 export interface QuoteRequest {
   items?: Array<{ sku_id: string; quantity: number }>
   address_id?: string | null
   expected_total?: string | null
+  coupon_id?: string | null
 }
 
 /** 订单项快照：下单当时的标题/规格/单价，改商品不回溯。 */
@@ -226,6 +235,10 @@ export interface Order {
   cancel_reason: string
   /** 当前操作者可执行的动作；`paid` 之后普通用户拿不到 `cancel`。 */
   allowed_actions: OrderAllowedAction[]
+  /** 下单时使用的券号快照；I06 之前的旧订单为空串。 */
+  coupon_no?: string
+  /** 下单时的券名快照；旧订单为空串。 */
+  coupon_title?: string
   /** 同幂等键重放时为 true，此时不应提示「已创建新订单」。 */
   replayed: boolean
   /** 取消接口专用：本次是否真的释放了库存（重复取消为 false）。 */
@@ -285,5 +298,6 @@ export interface OrderCreateRequest {
   items?: Array<{ sku_id: string; quantity: number }>
   address_id?: string | null
   expected_total?: string | null
+  coupon_id?: string | null
   idempotency_key?: string
 }

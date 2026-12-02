@@ -161,7 +161,11 @@ describe('CheckoutView', () => {
     ])
     const wrapper = await mountOnly()
 
-    expect(mocks.fetchQuote).toHaveBeenCalledWith({ address_id: 'a-3', expected_total: null })
+    expect(mocks.fetchQuote).toHaveBeenCalledWith({
+      address_id: 'a-3',
+      expected_total: null,
+      coupon_id: null,
+    })
     const checked = wrapper.get('input[type="radio"]:checked')
     expect((checked.element as HTMLInputElement).value).toBe('a-3')
     expect(wrapper.text()).toContain('王五')
@@ -177,7 +181,11 @@ describe('CheckoutView', () => {
     await wrapper.findAll('input[type="radio"]')[1].trigger('change')
     await flushPromises()
 
-    expect(mocks.fetchQuote).toHaveBeenLastCalledWith({ address_id: 'a-2', expected_total: null })
+    expect(mocks.fetchQuote).toHaveBeenLastCalledWith({
+      address_id: 'a-2',
+      expected_total: null,
+      coupon_id: null,
+    })
   })
 
   it('[UNIT-FE-49][I04-T02] 409 PRICE_CHANGED 展示新旧金额，确认后恢复', async () => {
@@ -221,7 +229,11 @@ describe('CheckoutView', () => {
     expect(wrapper.text()).toContain('还没有收货地址')
     expect(wrapper.find('input[type="radio"]').exists()).toBe(false)
     // 仍会询价（address_id 为空），由服务端决定 can_submit。
-    expect(mocks.fetchQuote).toHaveBeenCalledWith({ address_id: null, expected_total: null })
+    expect(mocks.fetchQuote).toHaveBeenCalledWith({
+      address_id: null,
+      expected_total: null,
+      coupon_id: null,
+    })
   })
 
   it('[UNIT-FE-52][I04-T05] 不可提交时提交按钮禁用，can_submit=true 才可点击', async () => {
@@ -257,7 +269,7 @@ describe('CheckoutView', () => {
 
     // 只传地址与「预期的应付金额」，前端不传任何单价 / 小计。
     expect(mocks.createOrder).toHaveBeenCalledWith(
-      { address_id: 'a-1', expected_total: '198.00' },
+      { address_id: 'a-1', expected_total: '198.00', coupon_id: null },
       'key-1',
     )
     expect(router.currentRoute.value.name).toBe('order-detail')
@@ -304,4 +316,5 @@ describe('CheckoutView', () => {
     // 可售状态变了，必须重新拿一次服务端报价，不能让用户对着旧库存再点一次。
     expect(mocks.fetchQuote.mock.calls.length).toBe(quoteCalls + 1)
   })
+
 })

@@ -5,6 +5,7 @@ demo user, categories, products with SKUs, banners and a help page, and
 generates local placeholder images so no network access is required.
 """
 from decimal import Decimal
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
@@ -15,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from apps.catalog.models import Category, Product, ProductImage, SKU
 from apps.cms.models import Banner, ContentPage, PublishStatus
+from apps.coupons.models import CouponTemplate
 
 User = get_user_model()
 
@@ -166,6 +168,7 @@ class Command(BaseCommand):
         categories = self._categories()
         self._products(categories, media_root)
         self._cms(media_root)
+        self._coupons()
         self.stdout.write(self.style.SUCCESS("演示数据已就绪"))
 
     def _users(self):
@@ -275,3 +278,37 @@ class Command(BaseCommand):
             },
         )
         self.stdout.write("CMS 内容已就绪")
+
+    def _coupons(self):
+        """两张演示券：一张门槛低可演示抵扣，一张门槛高用来演示「不可用原因」。
+
+        已发券的模板不允许改关键规则，所以这里只在模板不存在时创建，
+        重复执行 ``seed_demo`` 不会因为 ``issued_count > 0`` 而报错。
+        """
+        now = timezone.now()
+        specs = [
+            {
+                "name": "新客立减 100",
+                "description": "无门槛，全场通用",
+                "discount_amount": Decimal("100.00"),
+                "min_spend": Decimal("0.00"),
+                "total_quantity": 200,
+            },
+            {
+                "name": "满 2000 减 300",
+                "description": "满 2000 元可用，适合大额订单",
+                "discount_amount": Decimal("300.00"),
+                "min_spend": Decimal("2000.00"),
+                "total_quantity": 50,
+            },
+        ]
+        for spec in specs:
+            if CouponTemplate.objects.filter(name=spec["name"]).exists():
+                continue
+            CouponTemplate.objects.create(
+                claim_start=now - timedelta(days=1),
+                claim_end=now + timedelta(days=60),
+                valid_days=30,
+                **spec,
+            )
+            self.stdout.write(f"创建优惠券模板 {spec['name']}")

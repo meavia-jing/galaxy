@@ -24,6 +24,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 
+from apps.coupons.services import redeem_coupon_for_order
 from apps.orders.events import record_event
 from apps.orders.lifecycle import close_if_expired, consume_stock
 from apps.orders.models import Order, OrderEvent
@@ -162,8 +163,16 @@ def _attempt_locked(
                 "订单状态已变化，不能发起模拟支付",
                 status.HTTP_409_CONFLICT,
             )
-        # 支付成功才动总量；顺序固定为「先状态、后库存」，与取消/关闭的路径对称。
+        # 支付成功才动总量；顺序固定为「先状态、后库存、再核销券」，与取消/关闭对称。
         consume_stock(order)
+        redeemed = redeem_coupon_for_order(order)
+        if order.coupon_no and not redeemed:
+            # 有券快照却找不到锁定中的券：宁可整笔回滚，也不让券被重复使用。
+            raise BusinessError(
+                "COUPON_STATE_INVALID",
+                "优惠券状态异常，无法完成核销",
+                status.HTTP_409_CONFLICT,
+            )
         order.refresh_from_db()
         attempt = PaymentAttempt.objects.create(
             order=order,

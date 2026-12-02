@@ -8,6 +8,7 @@ import { ApiRequestError } from '@/api/http'
 import { formatPrice } from '@/api/types'
 import type { Address, Quote } from '@/api/types'
 import CheckoutAddressPicker from '@/components/CheckoutAddressPicker.vue'
+import CheckoutCouponPicker from '@/components/CheckoutCouponPicker.vue'
 import CheckoutSummary from '@/components/CheckoutSummary.vue'
 import QuoteLines from '@/components/QuoteLines.vue'
 
@@ -15,12 +16,17 @@ const router = useRouter()
 
 const addresses = ref<Address[]>([])
 const selectedAddressId = ref('')
+/** 选中的券 id；空串表示本单不用券。 */
+const selectedCouponId = ref('')
 const quote = ref<Quote | null>(null)
 const loading = ref(true)
 const loadError = ref('')
 const quoting = ref(false)
 const quoteError = ref('')
+const couponError = ref('')
 const priceChange = ref('')
+
+const couponOptions = computed(() => quote.value?.coupon_options ?? [])
 
 /** 409 之后必须先「确认新金额」，避免用户以为看到的就是旧价。 */
 const confirmed = ref(true)
@@ -45,6 +51,8 @@ const canSubmit = computed(
 
 function describe(err: unknown, fallback: string): string {
   if (err instanceof ApiRequestError) {
+    // 券错误的 fields 是门槛/小计等辅助数据，直接展示会变成一串数字。
+    if (err.code.startsWith('COUPON_')) return err.message || fallback
     return Object.values(err.fields)[0] || err.message || fallback
   }
   if (err instanceof Error && err.message) return err.message
@@ -61,7 +69,11 @@ function describeChange(err: ApiRequestError): string {
 }
 
 function buildQuery(expected: string | null) {
-  return { address_id: selectedAddressId.value || null, expected_total: expected }
+  return {
+    address_id: selectedAddressId.value || null,
+    expected_total: expected,
+    coupon_id: selectedCouponId.value || null,
+  }
 }
 
 /** 只读报价：金额全部来自服务端，前端不参与计算。 */
@@ -109,15 +121,36 @@ async function refresh(): Promise<void> {
 }
 
 async function changeAddress(): Promise<void> {
+  await reprice()
+}
+
+/** 换券或撤券：确认的金额变了，属于新的结算意图，换幂等键并重新询价。 */
+async function changeCoupon(): Promise<void> {
+  await reprice()
+}
+
+async function reprice(): Promise<void> {
   confirmed.value = true
   priceChange.value = ''
+  couponError.value = ''
   idempotencyKey.value = newIdempotencyKey()
   quoting.value = true
   quoteError.value = ''
   try {
     await loadQuote(null)
   } catch (err) {
-    quoteError.value = describe(err, '报价获取失败，请稍后重试')
+    // 券在询价瞬间失效（过期/被占用/不再满足门槛）：给具体原因，并按无券重算。
+    if (err instanceof ApiRequestError && err.code.startsWith('COUPON_')) {
+      couponError.value = describe(err, '优惠券不可用，请重新选择')
+      selectedCouponId.value = ''
+      try {
+        await loadQuote(null)
+      } catch (inner) {
+        quoteError.value = describe(inner, '报价获取失败，请稍后重试')
+      }
+    } else {
+      quoteError.value = describe(err, '报价获取失败，请稍后重试')
+    }
   } finally {
     quoting.value = false
   }
@@ -140,6 +173,7 @@ async function submit(): Promise<void> {
       {
         address_id: selectedAddressId.value || null,
         expected_total: quote.value?.payable_amount ?? null,
+        coupon_id: selectedCouponId.value || null,
       },
       idempotencyKey.value,
     )
@@ -164,6 +198,17 @@ async function submit(): Promise<void> {
         await loadQuote(null)
       } catch {
         // 报价失败不覆盖上面更具体的错误提示
+      }
+    } else if (err instanceof ApiRequestError && err.code.startsWith('COUPON_')) {
+      // 券在创建瞬间失效：保留具体原因，撤券后按最新金额重算，用户可重新选券。
+      submitError.value = describe(err, '优惠券不可用，请重新选择')
+      couponError.value = submitError.value
+      selectedCouponId.value = ''
+      idempotencyKey.value = newIdempotencyKey()
+      try {
+        await loadQuote(null)
+      } catch {
+        // 同上：错误提示已经足够具体
       }
     } else {
       submitError.value = describe(err, '提交订单失败，请稍后重试')
@@ -198,6 +243,19 @@ async function submit(): Promise<void> {
           v-model="selectedAddressId"
           :addresses="addresses"
           @change="changeAddress()"
+        />
+      </section>
+
+      <section class="panel checkout-block">
+        <div class="checkout-block__head">
+          <h3 class="checkout-block__title">优惠券</h3>
+          <RouterLink class="checkout-link" :to="{ name: 'coupons' }">领券中心</RouterLink>
+        </div>
+        <p v-if="couponError" class="error-text checkout-hint" role="alert">{{ couponError }}</p>
+        <CheckoutCouponPicker
+          v-model="selectedCouponId"
+          :options="couponOptions"
+          @change="changeCoupon()"
         />
       </section>
 
@@ -241,34 +299,11 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
-.checkout-block {
-  margin-top: 14px;
-}
-
-.checkout-block__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.checkout-block__title {
-  margin: 0;
-  font-size: 16px;
-}
-
-.checkout-link {
-  font-size: 13px;
-  color: var(--brand);
-}
-
-.checkout-hint {
-  margin: 10px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-}
-
+.checkout-block { margin-top: 14px; }
+.checkout-block__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.checkout-block__title { margin: 0; font-size: 16px; }
+.checkout-link { font-size: 13px; color: var(--brand); }
+.checkout-hint { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .notice--warn {
   display: flex;
   align-items: center;
@@ -277,11 +312,5 @@ async function submit(): Promise<void> {
   flex-wrap: wrap;
   border-left: 3px solid var(--danger);
 }
-
-.checkout-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-  flex-wrap: wrap;
-}
+.checkout-actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
 </style>

@@ -6,6 +6,8 @@
 """
 from rest_framework import serializers
 
+from apps.coupons.serializers import CouponSerializer
+
 
 class QuoteLineInputSerializer(serializers.Serializer):
     sku_id = serializers.CharField()
@@ -18,6 +20,7 @@ class QuoteRequestSerializer(serializers.Serializer):
     items = QuoteLineInputSerializer(many=True, required=False, allow_empty=False)
     address_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     expected_total = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    coupon_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
 
 
 class QuoteLineSerializer(serializers.Serializer):
@@ -54,6 +57,8 @@ class QuoteSerializer(serializers.Serializer):
     shipping_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     payable_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     address = QuoteAddressSerializer(allow_null=True)
+    coupon = CouponSerializer(allow_null=True, required=False)
+    coupon_options = CouponSerializer(many=True, required=False)
     can_submit = serializers.BooleanField()
     blocking_reasons = serializers.ListField(child=serializers.CharField())
 
@@ -68,6 +73,7 @@ class OrderCreateRequestSerializer(serializers.Serializer):
     items = QuoteLineInputSerializer(many=True, required=False, allow_empty=False)
     address_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     expected_total = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    coupon_id = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     idempotency_key = serializers.CharField(
         required=False, allow_null=True, allow_blank=True, max_length=64
     )
@@ -97,6 +103,8 @@ class OrderSerializer(serializers.Serializer):
     discount_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     shipping_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     payable_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    coupon_no = serializers.CharField(required=False, allow_blank=True)
+    coupon_title = serializers.CharField(required=False, allow_blank=True)
     address = serializers.DictField(allow_null=True)
     items = OrderItemSerializer(many=True)
     created_at = serializers.DateTimeField()

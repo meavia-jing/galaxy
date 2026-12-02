@@ -88,6 +88,8 @@ def order_payload(
         "discount_amount": order.discount_amount,
         "shipping_amount": order.shipping_amount,
         "payable_amount": order.payable_amount,
+        "coupon_no": order.coupon_no,
+        "coupon_title": order.coupon_title,
         "address": order.address_snapshot or None,
         "items": items,
         "created_at": order.created_at,

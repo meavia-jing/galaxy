@@ -217,6 +217,8 @@ onMounted(load)
         :shipping-amount="order.shipping_amount"
         :discount-amount="order.discount_amount"
         :payable-amount="order.payable_amount"
+        :coupon-no="order.coupon_no"
+        :coupon-title="order.coupon_title"
       />
 
       <section v-if="order.address" class="panel order-block">

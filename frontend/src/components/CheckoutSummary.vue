@@ -15,6 +15,9 @@ defineProps<{ quote: Quote }>()
       <dt>应付金额</dt><dd>¥{{ formatPrice(quote.payable_amount) }}</dd>
     </div>
   </dl>
+  <p v-if="quote.coupon" class="sum__coupon">
+    已选优惠券：{{ quote.coupon.template_name }}（券号 {{ quote.coupon.coupon_no }}）
+  </p>
 </template>
 
 <style scoped>
@@ -48,5 +51,11 @@ defineProps<{ quote: Quote }>()
 
 .sum__total dd {
   color: var(--danger);
+}
+
+.sum__coupon {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
 }
 </style>

@@ -23,13 +23,13 @@ from rest_framework import status
 
 from apps.catalog.models import SKU
 from apps.cart.models import CartItem
+from apps.coupons.services import attach_coupon_to_order, prepare_coupon_for_order
 from common.exceptions import BusinessError
 
 from .constants import PAYMENT_TTL
 from .events import record_event
 from .models import Order, OrderEvent, OrderItem
 from .services import (
-    DISCOUNT_AMOUNT,
     SHIPPING_AMOUNT,
     _address_payload,
     _as_pk,
@@ -53,7 +53,7 @@ def _normalize_lines(user, items) -> dict[int, int]:
     return aggregated
 
 
-def fingerprint_of(*, items, address_id, expected_total) -> str:
+def fingerprint_of(*, items, address_id, expected_total, coupon_id=None) -> str:
     """请求指纹：同一幂等键下参数是否一致的判据。
 
     只取「影响成交结果」的字段，且对行顺序与主键字符串写法做归一，
@@ -70,6 +70,7 @@ def fingerprint_of(*, items, address_id, expected_total) -> str:
         "items": normalized_items,
         "address_id": "" if address_id in (None, "") else str(address_id),
         "expected_total": "" if expected_total in (None, "") else str(expected_total),
+        "coupon_id": "" if coupon_id in (None, "") else str(coupon_id),
     }
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -92,12 +93,16 @@ def create_order(
     items=None,
     address_id=None,
     expected_total=None,
+    coupon_id=None,
     idempotency_key=None,
 ) -> tuple[Order, bool]:
     """返回 ``(订单, 是否为幂等重放)``。任何一步失败整个事务回滚，不留半单。"""
     key = (idempotency_key or "").strip() or None
     fingerprint = fingerprint_of(
-        items=items, address_id=address_id, expected_total=expected_total
+        items=items,
+        address_id=address_id,
+        expected_total=expected_total,
+        coupon_id=coupon_id,
     )
 
     if key is not None:
@@ -112,6 +117,7 @@ def create_order(
                 items=items,
                 address_id=address_id,
                 expected_total=expected_total,
+                coupon_id=coupon_id,
                 key=key,
                 fingerprint=fingerprint,
             )
@@ -126,7 +132,7 @@ def create_order(
         return _replay(existing, fingerprint)
 
 
-def _create_locked(user, *, items, address_id, expected_total, key, fingerprint):
+def _create_locked(user, *, items, address_id, expected_total, coupon_id, key, fingerprint):
     lines = _normalize_lines(user, items)
     address = _load_address(user, address_id)
     if address is None:
@@ -162,17 +168,20 @@ def _create_locked(user, *, items, address_id, expected_total, key, fingerprint)
         resolved.append((sku, quantity, line_amount))
 
     subtotal = _money(subtotal)
-    payable = _money(subtotal - DISCOUNT_AMOUNT + SHIPPING_AMOUNT)
+    # 券行锁一直持有到订单建成并写入 locked_order；同券并发两单只有一单能成功。
+    coupon, discount_amount = prepare_coupon_for_order(user, coupon_id, subtotal)
+    payable = _money(subtotal - discount_amount + SHIPPING_AMOUNT)
 
     expected = _parse_expected_total(expected_total)
     if expected is not None and expected != payable:
         raise BusinessError(
             "PRICE_CHANGED",
-            "商品价格或可售状态已变化，请确认最新金额后再提交",
+            "商品价格或优惠金额已变化，请确认最新金额后再提交",
             status.HTTP_409_CONFLICT,
             fields={
                 "expected_total": str(expected),
                 "subtotal": str(subtotal),
+                "discount_amount": str(discount_amount),
                 "shipping_amount": str(SHIPPING_AMOUNT),
                 "payable_amount": str(payable),
             },
@@ -181,14 +190,17 @@ def _create_locked(user, *, items, address_id, expected_total, key, fingerprint)
     order = Order.objects.create(
         user=user,
         subtotal=subtotal,
-        discount_amount=DISCOUNT_AMOUNT,
+        discount_amount=discount_amount,
         shipping_amount=SHIPPING_AMOUNT,
         payable_amount=payable,
+        coupon_no="" if coupon is None else coupon.coupon_no,
+        coupon_title="" if coupon is None else coupon.template.name,
         address_snapshot=_address_payload(address),
         idempotency_key=key,
         request_fingerprint=fingerprint,
         expires_at=timezone.now() + PAYMENT_TTL,
     )
+    attach_coupon_to_order(coupon, order)
     OrderItem.objects.bulk_create(
         [
             OrderItem(

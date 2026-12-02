@@ -346,6 +346,9 @@ def test_legacy_orders_from_i04_stay_readable_and_operable(auth_client, user, sk
         assert detail.data["completed_at"] is None
         assert detail.data["payable_amount"] == "19.90"
         assert detail.data["discount_amount"] == "0.00"
+        # I06 之前没有券：新字段对历史行是空串/NULL，读取与支付都不受影响。
+        assert detail.data.get("coupon_no", "") == ""
+        assert detail.data.get("coupon_title", "") == ""
 
     # 历史待支付单仍可走 I05 的新路径：支付成功并落 paid_at。
     payable = auth_client.post(

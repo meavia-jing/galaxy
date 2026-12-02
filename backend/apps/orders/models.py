@@ -58,6 +58,11 @@ class Order(models.Model):
     )
     payable_amount = models.DecimalField("应付金额", max_digits=12, decimal_places=2)
 
+    # 优惠券快照（I06）：券可能被删除/过期，订单展示以这里为准；金额仍只有
+    # ``discount_amount`` 与 ``payable_amount`` 两个字段，不另存一份折扣。
+    coupon_no = models.CharField("优惠券号快照", max_length=32, blank=True, default="")
+    coupon_title = models.CharField("优惠券名称快照", max_length=100, blank=True, default="")
+
     # 地址是快照，不是外键：地址被删除/修改都不应改变历史订单。
     address_snapshot = models.JSONField("收货地址快照", default=dict)
 
