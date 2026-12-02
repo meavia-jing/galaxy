@@ -16,7 +16,7 @@
 
 - **逐条签署清单**：[签署清单.md](签署清单.md)——§1~§4 分别对应 T01~T04，共 13 行验收点，含命令与观察点。
 - **复核方法**：[复核指南.md](复核指南.md)——判什么、L0~L3 四层怎么验、五个负向实验、退回怎么记。
-- 计划侧与交接侧：`docs/plans/I07.md`（开工时写死）、`docs/handoffs/I07.md`（收尾交接，未冻结）。
+- 计划侧与交接侧：`docs/plans/I07.md`（开工时写死）、`docs/handoffs/I07.md`（收尾交接，**已冻结为「已收尾」**）。
 - 一键复核：`python scripts/accept-i07.py`（L0~L3，20 项）；`--read-only` 只跑 L0/L1（9 项，不写库）。
 - 调度器：Windows 计划任务 `ShopConsumeNotifications` 每分钟跑一次（2026-12-02 15:49 登记），实测「事件 → 通知」**27.57s**；日志 `docs/testing/reports/scheduler-consume.log`。
 - 门禁快照：pytest **318 passed / 89.1%**、Vitest **127**、E2E **14**、冒烟 14/14（338 文件）、`test-all -Full` **10/10**、制品 **38/38 OK**。
