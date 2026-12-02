@@ -46,3 +46,35 @@ class ReviewSerializer(serializers.Serializer):
     reject_reason = serializers.CharField(allow_blank=True)
     created_at = serializers.DateTimeField()
     reviewed_at = serializers.DateTimeField(allow_null=True)
+
+
+class PublicReviewSerializer(serializers.Serializer):
+    """商品页公开评价：**不返回**订单号、用户 ID、拒绝理由与审核人等内部字段。
+
+    ``content`` 按纯文本原样输出（不做 HTML 转义或标签解析），前端用文本插值显示，
+    因此 ``<script>`` 只会显示成文字。
+    """
+
+    id = serializers.CharField()
+    rating = serializers.IntegerField()
+    content = serializers.CharField(allow_blank=True)
+    product_title = serializers.CharField()
+    sku_code = serializers.CharField()
+    reviewer = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class ReviewSummarySerializer(serializers.Serializer):
+    """商品评价汇总：只统计已通过项。"""
+
+    rating_average = serializers.DecimalField(max_digits=3, decimal_places=2)
+    review_count = serializers.IntegerField()
+
+
+class PaginatedPublicReviewSerializer(serializers.Serializer):
+    """公开评价列表的分页信封（与 ``StandardPagination`` 输出一致）。"""
+
+    items = PublicReviewSerializer(many=True)
+    page = serializers.IntegerField()
+    page_size = serializers.IntegerField()
+    total = serializers.IntegerField()

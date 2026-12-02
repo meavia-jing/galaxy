@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block content %}
+  <h1>拒绝评价</h1>
+
+  <p>
+    以下 <strong>{{ queryset|length }}</strong> 条待审评价将被<strong>拒绝</strong>，不会在商品页公开。
+    拒绝理由会写入审计日志，可在「审计日志」中按资源 <code>review</code> 查到。
+  </p>
+  {% if skipped %}
+    <p class="help">另有 {{ skipped }} 条已审核过的评价会被跳过，不会改变已有结论。</p>
+  {% endif %}
+
+  {% if queryset %}
+    <ul>
+      {% for review in queryset %}
+        <li>
+          #{{ review.pk }} · {{ review.product_title }}（{{ review.sku_code }}） ·
+          {{ review.user.username }} · {{ review.rating }} 星
+        </li>
+      {% endfor %}
+    </ul>
+
+    <form method="post" action="">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <input type="hidden" name="action" value="reject_reviews">
+      <input type="hidden" name="apply" value="1">
+      {% for review in queryset %}
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ review.pk }}">
+      {% endfor %}
+      <div class="submit-row">
+        <input type="submit" class="default" value="确认拒绝">
+        <a href="{% url 'admin:reviews_review_changelist' %}" class="closelink">取消</a>
+      </div>
+    </form>
+  {% else %}
+    <p>所选评价都已被审核过，没有需要拒绝的待审记录。</p>
+    <p><a href="{% url 'admin:reviews_review_changelist' %}">返回评价列表</a></p>
+  {% endif %}
+{% endblock %}
