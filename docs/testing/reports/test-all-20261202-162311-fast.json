@@ -1,0 +1,27 @@
+{
+  "mode": "fast",
+  "started_at": "2026-12-02 16:23:11",
+  "seconds": 42.4,
+  "min_coverage": null,
+  "exit_code": 0,
+  "steps": [
+    {
+      "name": "冒烟 14 项",
+      "ok": true,
+      "seconds": 2.9,
+      "detail": "14/14 通过"
+    },
+    {
+      "name": "pytest（--no-cov 开发循环）",
+      "ok": true,
+      "seconds": 23.5,
+      "detail": "337 passed（未统计覆盖率）"
+    },
+    {
+      "name": "Vitest",
+      "ok": true,
+      "seconds": 15.8,
+      "detail": "127 条通过"
+    }
+  ]
+}
