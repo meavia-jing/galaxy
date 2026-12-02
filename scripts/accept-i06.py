@@ -133,6 +133,10 @@ def l3_checks() -> None:
     sku = SKU.objects.create(
         product=product, sku_code=SKU_CODE, price=Decimal("100.00"), stock_total=10
     )
+    # 零元单需要「面额 > 小计」：50 元小计配 100 元券。
+    sku_cheap = SKU.objects.create(
+        product=product, sku_code=f"{SKU_CODE}-50", price=Decimal("50.00"), stock_total=10
+    )
 
     def template(name: str, **overrides) -> CouponTemplate:
         values = {
@@ -153,9 +157,9 @@ def l3_checks() -> None:
     def claim(client, tpl):
         return client.post(f"/api/v1/coupon-templates/{tpl.pk}/claim/", {}, format="json")
 
-    def create_order(client, coupon, key: str, address=None):
+    def create_order(client, coupon, key: str, address=None, sku_obj=None):
         payload = {
-            "items": [{"sku_id": str(sku.pk), "quantity": 1}],
+            "items": [{"sku_id": str((sku_obj or sku).pk), "quantity": 1}],
             "address_id": str((address or address_a).pk),
             "coupon_id": str(coupon.pk) if coupon is not None else None,
             "idempotency_key": key,
@@ -268,6 +272,70 @@ def l3_checks() -> None:
             and paid_order is not None and paid_order.status == Order.Status.PAID,
             f"下单 {pending.status_code}，支付 {paid.status_code}，券 {coupon_a3.status}，订单 {getattr(paid_order, 'status', '-')}",
         )
+
+        # L3-7 未达门槛：列表标不可用并给原因；硬塞进报价/下单都被 409 拦住
+        t_high = template("复核高门槛", discount_amount=Decimal("300.00"),
+                          min_spend=Decimal("2000.00"))
+        templates.append(t_high)
+        claim(client_a, t_high)
+        coupon_high = Coupon.objects.get(user=user_a, template=t_high)
+        listed = client_a.get("/api/v1/coupons/?subtotal=100.00")
+        rows = (listed.data or {}).get("items") or []
+        high_option = next(
+            (o for o in rows if str(o.get("id")) == str(coupon_high.pk)), {}
+        )
+        quote = client_a.post(
+            "/api/v1/checkout/quote/",
+            {"items": [{"sku_id": str(sku.pk), "quantity": 1}],
+             "address_id": str(address_a.pk), "coupon_id": str(coupon_high.pk)},
+            format="json",
+        )
+        below = create_order(client_a, coupon_high, f"acc-l7-{suffix}")
+        fields = ((below.data or {}).get("error") or {}).get("fields") or {}
+        record(
+            "L3-7 未达门槛不可用",
+            listed.status_code == 200 and high_option.get("usable") is False
+            and "未达到使用门槛" in (high_option.get("unusable_reason") or "")
+            and quote.status_code == 409 and code_of(quote) == "COUPON_THRESHOLD_NOT_MET"
+            and below.status_code == 409 and code_of(below) == "COUPON_THRESHOLD_NOT_MET"
+            and fields.get("min_spend") == "2000.00" and fields.get("subtotal") == "100.00",
+            f"列表 {listed.status_code} 行数={len(rows)} 可用={high_option.get('usable')} 原因={high_option.get('unusable_reason') or '-'}；报价 {quote.status_code}/{code_of(quote)}；下单 {below.status_code}/{code_of(below)} 回带={fields or '-'}",
+        )
+
+        # L3-8 零元单：折扣封顶到小计，应付 0.00 且仍可模拟确认
+        t_zero = template("复核零元", discount_amount=Decimal("100.00"),
+                          min_spend=Decimal("0.00"))
+        templates.append(t_zero)
+        claim(client_a, t_zero)
+        coupon_zero = Coupon.objects.get(user=user_a, template=t_zero)
+        quote_zero = client_a.post(
+            "/api/v1/checkout/quote/",
+            {"items": [{"sku_id": str(sku_cheap.pk), "quantity": 1}],
+             "address_id": str(address_a.pk), "coupon_id": str(coupon_zero.pk)},
+            format="json",
+        )
+        quoted = quote_zero.data or {}
+        zero_order = create_order(client_a, coupon_zero, f"acc-l8-{suffix}", sku_obj=sku_cheap)
+        zero_no = (zero_order.data or {}).get("order_no", "")
+        zero_paid = client_a.post(
+            f"/api/v1/orders/{zero_no}/mock-payments/",
+            {"result": "success"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=f"acc-pay0-{suffix}",
+        )
+        coupon_zero.refresh_from_db()
+        zero_row = Order.objects.filter(order_no=zero_no).first()
+        record(
+            "L3-8 零元单应付 0.00 可确认",
+            quoted.get("subtotal") == "50.00" and quoted.get("discount_amount") == "50.00"
+            and quoted.get("payable_amount") == "0.00"
+            and zero_order.status_code == 201
+            and str((zero_order.data or {}).get("payable_amount")) == "0.00"
+            and zero_paid.status_code == 201
+            and coupon_zero.status == Coupon.Status.USED
+            and zero_row is not None and zero_row.status == Order.Status.PAID,
+            f"报价 小计={quoted.get('subtotal')} 优惠={quoted.get('discount_amount')} 应付={quoted.get('payable_amount')}；下单 {zero_order.status_code}，支付 {zero_paid.status_code}，券 {coupon_zero.status}，订单 {getattr(zero_row, 'status', '-')}",
+        )
     finally:
         cleanup(users, templates)
 
@@ -287,7 +355,7 @@ def cleanup(users, templates) -> None:
     safe("用户券", lambda: Coupon.objects.filter(user__in=users).delete())
     safe("审计", lambda: AuditLog.objects.filter(actor__in=users).delete())
     safe("地址", lambda: Address.objects.filter(user__in=users).delete())
-    safe("SKU", lambda: SKU.objects.filter(sku_code=SKU_CODE).delete())
+    safe("SKU", lambda: SKU.objects.filter(sku_code__startswith=SKU_CODE).delete())
     safe("商品", lambda: Product.objects.filter(slug__startswith="acc-prod-").delete())
     safe("分类", lambda: Category.objects.filter(slug__startswith="acc-cat-").delete())
     safe("模板", lambda: CouponTemplate.objects.filter(pk__in=[t.pk for t in templates]).delete())
@@ -298,7 +366,7 @@ def cleanup(users, templates) -> None:
         "订单": Order.objects.filter(user__in=users).count(),
         "用户券": Coupon.objects.filter(user__in=users).count(),
         "模板": CouponTemplate.objects.filter(pk__in=[t.pk for t in templates]).count(),
-        "SKU": SKU.objects.filter(sku_code=SKU_CODE).count(),
+        "SKU": SKU.objects.filter(sku_code__startswith=SKU_CODE).count(),
     }
     remaining = {k: v for k, v in leftover.items() if v}
     if remaining:
