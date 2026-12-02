@@ -68,6 +68,8 @@ function detail(overrides: Partial<OrderDetail> = {}): OrderDetail {
         unit_price: '30.00',
         quantity: 2,
         line_amount: '60.00',
+        review: null,
+        can_review: false,
       },
     ],
     created_at: '2026-12-01T10:00:00Z',

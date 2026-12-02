@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import { ApiRequestError } from '@/api/http'
 import { cancelOrder, confirmReceipt, fetchOrder, shipOrder } from '@/api/orders'
 import type { OrderAllowedAction, OrderDetail } from '@/api/types'
+import OrderItemReview from '@/components/OrderItemReview.vue'
 import OrderSnapshot from '@/components/OrderSnapshot.vue'
 import { formatDateTime, remainingText } from '@/utils/datetime'
 
@@ -23,6 +24,10 @@ const actionNotice = ref('')
 const justCreated = computed(() => route.query.created === '1')
 /** 按钮是否出现只看服务端给的 allowed_actions，前端不按 status 猜。 */
 const hasActions = computed(() => (order.value?.allowed_actions.length ?? 0) > 0)
+/** 评价区只列「已评价」或「可评价」的订单项，是否可评价同样由服务端判定。 */
+const reviewItems = computed(
+  () => order.value?.items.filter((item) => item.review !== null || item.can_review) ?? [],
+)
 
 const timeline = computed(() => {
   const current = order.value
@@ -97,6 +102,13 @@ function ship(): Promise<void> {
 
 function confirm(): Promise<void> {
   return run('confirm_receipt', () => confirmReceipt(props.orderNo))
+}
+
+/** 评价提交成功：只提示，不复用 run()——它按 action 映射文案并要求 allowed_actions。 */
+async function onReviewSubmitted(): Promise<void> {
+  actionError.value = ''
+  actionNotice.value = '评价已提交，审核通过后会显示在商品页'
+  await load()
 }
 
 onMounted(load)
@@ -220,6 +232,20 @@ onMounted(load)
         :coupon-no="order.coupon_no"
         :coupon-title="order.coupon_title"
       />
+
+      <section v-if="reviewItems.length" class="panel order-block" data-test="order-reviews">
+        <h3 class="order-title">商品评价</h3>
+        <p class="order-meta" style="margin-bottom: 10px">
+          评价按订单项提交，每条订单项只能评一次；通过审核后才会显示在商品页。
+        </p>
+        <OrderItemReview
+          v-for="item in reviewItems"
+          :key="item.id"
+          :order-no="order.order_no"
+          :item="item"
+          @submitted="onReviewSubmitted"
+        />
+      </section>
 
       <section v-if="order.address" class="panel order-block">
         <h3 class="order-title">收货地址快照</h3>

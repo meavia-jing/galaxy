@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from django.utils import timezone
 
+from apps.reviews.presenters import can_review_item, item_review_payload
+
 from .models import Order
 
 
-def _item_payload(item) -> dict:
+def _item_payload(item, *, order=None, viewer=None) -> dict:
     return {
         "id": item.pk,
         "sku_id": None if item.sku_id is None else str(item.sku_id),
@@ -17,6 +19,9 @@ def _item_payload(item) -> dict:
         "unit_price": item.unit_price,
         "quantity": item.quantity,
         "line_amount": item.line_amount,
+        # 评价入口与状态一律由服务端给出（I08-T03）：前端不按订单状态猜按钮。
+        "review": item_review_payload(item),
+        "can_review": can_review_item(item, order, viewer),
     }
 
 
@@ -78,7 +83,9 @@ def order_payload(
 
     ``viewer`` 只影响 ``allowed_actions``，不影响任何金额或状态字段。
     """
-    items = [_item_payload(item) for item in order.items.all()]
+    items = [
+        _item_payload(item, order=order, viewer=viewer) for item in order.items.all()
+    ]
     payload = {
         "id": str(order.pk),
         "order_no": order.order_no,

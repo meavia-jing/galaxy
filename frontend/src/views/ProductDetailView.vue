@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { addToCart } from '@/api/cart'
 import { apiGet, ApiRequestError } from '@/api/http'
 import { formatPrice, type ProductDetail, type Sku } from '@/api/types'
+import ProductReviews from '@/components/ProductReviews.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps<{ id: string }>()
@@ -193,6 +194,8 @@ async function addCurrentSku(): Promise<void> {
           {{ product.description }}
         </div>
       </section>
+
+      <ProductReviews :product-id="product.id" />
     </template>
   </div>
 </template>

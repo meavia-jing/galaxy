@@ -52,7 +52,9 @@ def test_approve_moves_pending_to_public(operator, review):
     assert row.reviewed_at is not None
     assert row.reject_reason == ""
     assert row.is_public is True
-    assert row.updated_at > before
+    # Windows 系统时钟粒度约 15.6 ms，创建与审核可能落在同一个 tick 上，
+    # 所以这里只断言「不倒退」；「审核时间被写入」由 reviewed_at 断言保证。
+    assert row.updated_at >= before
 
 
 @pytest.mark.parametrize("reason", ["", "   ", "\n\t "])

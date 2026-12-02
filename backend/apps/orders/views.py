@@ -255,7 +255,8 @@ class OrderDetailView(APIView):
     def get(self, request: Request, order_no: str) -> Response:
         order = (
             Order.objects.filter(user=request.user, order_no=order_no)
-            .prefetch_related("items", "events")
+            # 一次取回订单项与它们的评价：详情页要逐项显示评价状态，不能在循环里查库。
+            .prefetch_related("items__review", "events")
             .first()
         )
         if order is None:

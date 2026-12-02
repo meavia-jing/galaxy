@@ -1,6 +1,14 @@
+import type { ItemReview } from './reviewTypes'
 import type { Coupon } from './couponTypes'
 
 export type { Coupon, CouponStatus, CouponTemplate } from './couponTypes'
+export type {
+  ItemReview,
+  ProductReview,
+  ReviewStatus,
+  ReviewSummary,
+  SubmittedReview,
+} from './reviewTypes'
 export type {
   MarkReadResult,
   NotificationCategory,
@@ -203,6 +211,10 @@ export interface OrderItemSnapshot {
   unit_price: string
   quantity: number
   line_amount: string
+  /** 本人对这条订单项的评价；未评价为 null。 */
+  review: ItemReview | null
+  /** 是否显示提交入口：本人 + 已完成 + 尚未评价，由服务端判定。 */
+  can_review: boolean
 }
 
 /** 订单状态机：`pending_payment → paid → shipped → completed`，取消/关闭为支线终态。 */

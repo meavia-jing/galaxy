@@ -45,15 +45,24 @@ def make_completed_order(user, sku: SKU, *, status: str = Order.Status.COMPLETED
 
 
 def make_review(user, sku: SKU, **overrides) -> Review:
-    """直接写一条评价（默认待审）；仅用于「审核/公开」用例造初始状态。"""
+    """直接写一条评价（默认待审）；仅用于「审核/公开」用例造初始状态。
+
+    自己建单与订单项的版本；已有订单项时用 :func:`make_review_for_item`，
+    否则评价会挂到另一张订单上（详情接口自然读不到）。
+    """
     order, item = make_completed_order(user, sku)
+    return make_review_for_item(user, item, order=order, **overrides)
+
+
+def make_review_for_item(user, item, *, order=None, **overrides) -> Review:
+    """给**已有**订单项写一条评价，供订单详情回显用例使用。"""
     values = {
         "order_item": item,
-        "order": order,
+        "order": order or item.order,
         "user": user,
-        "product": sku.product,
-        "product_title": sku.product.title,
-        "sku_code": sku.sku_code,
+        "product": item.sku.product if item.sku_id else None,
+        "product_title": item.product_title,
+        "sku_code": item.sku_code,
         "rating": 5,
         "content": "",
         "status": Review.Status.PENDING,

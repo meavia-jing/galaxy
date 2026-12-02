@@ -90,6 +90,13 @@ class OrderItemSerializer(serializers.Serializer):
     unit_price = serializers.DecimalField(max_digits=12, decimal_places=2)
     quantity = serializers.IntegerField()
     line_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    review = serializers.DictField(
+        allow_null=True,
+        help_text="本人对这条订单项的评价摘要；未评价为 null",
+    )
+    can_review = serializers.BooleanField(
+        help_text="能否提交评价：本人 + 已完成 + 尚未评价，由服务端判定"
+    )
 
 
 class OrderSerializer(serializers.Serializer):
