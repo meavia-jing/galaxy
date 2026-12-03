@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import Address
 from apps.catalog.models import Category, Product, SKU
 from apps.orders.lifecycle import close_expired_orders, count_expired_orders
-from apps.orders.models import Order
+from apps.orders.models import Order, OrderItem
 from common.exceptions import BusinessError
 
 pytestmark = pytest.mark.django_db
@@ -242,3 +242,37 @@ def test_cancel_reports_business_error_without_side_effects(user, sku, address):
     assert excinfo.value.detail["error"]["code"] == "ORDER_NOT_FOUND"
     assert Order.objects.count() == 0
     assert _reserved(sku) == 0
+
+
+def test_cancel_order_with_deleted_sku_skips_stock_ops(auth_client, sku, address):
+    """[INT-ORDER-34][I10-T01] 订单项 SKU 已删除（SET_NULL）：取消照常流转，不锁库存也不报错。"""
+    created = _create_order(auth_client, sku, address, quantity=2, key="cancel-34")
+    assert _reserved(sku) == 2
+    # 模拟商品下架后 SKU 被删：历史订单保留行，但 sku 置空
+    OrderItem.objects.filter(order_id=created["id"]).update(sku=None)
+
+    response = auth_client.post(cancel_url(created["order_no"]), {}, format="json")
+
+    assert response.status_code == 200, response.content
+    assert response.data["status"] == "cancelled"
+    assert response.data["stock_released"] is True
+    # 没有可归属的行，因此不动任何 SKU（保持取消前的 2，而不是被误减或抛异常）
+    assert _reserved(sku) == 2
+
+
+def test_close_expired_rejects_non_positive_batch_size(db):
+    """[INT-ORDER-35][I10-T01] 清理批大小守卫：0 与负数直接 ValueError，不进入查询。"""
+    for bad in (0, -1):
+        with pytest.raises(ValueError):
+            close_expired_orders(batch_size=bad)
+
+
+def test_ship_rejects_non_operator_before_lookup(user):
+    """[INT-SHIP-13][I10-T01] 服务层权限兜底先于订单查询：普通用户直调 403，不泄露单号。"""
+    from apps.orders.lifecycle import ship_order
+
+    with pytest.raises(BusinessError) as excinfo:
+        ship_order(user, "20260101000000NOPE")
+
+    assert excinfo.value.detail["error"]["code"] == "FORBIDDEN"
+    assert Order.objects.count() == 0

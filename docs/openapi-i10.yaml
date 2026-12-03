@@ -1,0 +1,3334 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  version: 1.0.0
+  description: 在线电商网站 API（模拟支付，不发生资金交易）
+paths:
+  /api/v1/addresses/:
+    get:
+      operationId: api_v1_addresses_list
+      description: CRUD for the caller's own addresses; other users' rows are invisible.
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+          description: ''
+    post:
+      operationId: api_v1_addresses_create
+      description: CRUD for the caller's own addresses; other users' rows are invisible.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddressRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+  /api/v1/addresses/{id}/:
+    get:
+      operationId: api_v1_addresses_retrieve
+      description: CRUD for the caller's own addresses; other users' rows are invisible.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 收货地址.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    patch:
+      operationId: api_v1_addresses_partial_update
+      description: CRUD for the caller's own addresses; other users' rows are invisible.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 收货地址.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAddressRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Address'
+          description: ''
+    delete:
+      operationId: api_v1_addresses_destroy
+      description: CRUD for the caller's own addresses; other users' rows are invisible.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 收货地址.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/csrf/:
+    get:
+      operationId: api_v1_auth_csrf_retrieve
+      summary: 下发 csrftoken Cookie
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResult'
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: api_v1_auth_login_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShopTokenObtainPairRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShopTokenObtainPairRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShopTokenObtainPairRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/logout/:
+    post:
+      operationId: api_v1_auth_logout_create
+      summary: 黑名单 refresh token 并提升 auth_version（全端下线）
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutResult'
+          description: ''
+  /api/v1/auth/refresh/:
+    post:
+      operationId: api_v1_auth_refresh_create
+      summary: 用 HttpOnly refresh Cookie 轮换 access token（需 CSRF 头）
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/auth/register/:
+    post:
+      operationId: api_v1_auth_register_create
+      summary: 注册并直接签发 access token（refresh 走 HttpOnly Cookie）
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /api/v1/banners/:
+    get:
+      operationId: api_v1_banners_list
+      summary: 启用中的轮播
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Banner'
+          description: ''
+  /api/v1/cart/:
+    get:
+      operationId: api_v1_cart_retrieve
+      description: GET /cart/ — 结算前汇总：可结算项小计 + 是否存在不可用项。
+      summary: 购物车汇总：服务端计算小计
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartSummary'
+          description: ''
+  /api/v1/cart-items/:
+    get:
+      operationId: api_v1_cart_items_list
+      description: GET/POST /cart-items/ 、PATCH/DELETE /cart-items/{id}/
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CartItem'
+          description: ''
+    post:
+      operationId: api_v1_cart_items_create
+      description: GET/POST /cart-items/ 、PATCH/DELETE /cart-items/{id}/
+      summary: 加入购物车：同 SKU 合并为一行，数量为设定值
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartItemWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CartItemWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CartItemWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartItem'
+          description: ''
+  /api/v1/cart-items/{id}/:
+    patch:
+      operationId: api_v1_cart_items_partial_update
+      description: GET/POST /cart-items/ 、PATCH/DELETE /cart-items/{id}/
+      summary: 修改数量或勾选（不校验商品状态，只校验库存与数量范围）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 购物车项.
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCartItemPatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCartItemPatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCartItemPatchRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartItem'
+          description: ''
+    delete:
+      operationId: api_v1_cart_items_destroy
+      description: GET/POST /cart-items/ 、PATCH/DELETE /cart-items/{id}/
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 购物车项.
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/categories/:
+    get:
+      operationId: api_v1_categories_list
+      summary: 启用中的分类
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+          description: ''
+  /api/v1/checkout/orders/:
+    post:
+      operationId: api_v1_checkout_orders_create
+      description: 金额由服务端按下单时刻的 SKU 现价重算，客户端价格字段一律忽略。任一行不可售返回 400 SKU_UNAVAILABLE；expected_total
+        不一致返回 409 PRICE_CHANGED；幂等键重复且参数一致时返回 200 并带 replayed=true，参数不一致返回 409 IDEMPOTENCY_CONFLICT。
+      summary: 创建订单：锁库存、写快照、清购物车，幂等键保证不重复下单
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: 幂等键；同键同参重放返回原订单，同键异参返回 409 IDEMPOTENCY_CONFLICT
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCreateRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/checkout/quote/:
+    post:
+      operationId: api_v1_checkout_quote_create
+      description: 请求不传 items 时按购物车中已勾选的项报价。传入 expected_total 时与服务端重算结果比对，不一致返回 409
+        PRICE_CHANGED，并在 error.fields 中带回最新金额供前端提示。
+      summary: 结算报价：服务端重算金额，价格变化返回 409 PRICE_CHANGED
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuoteRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+          description: ''
+  /api/v1/conversations/:
+    get:
+      operationId: conversation_list
+      description: 只返回当前登录用户发起的会话，含已关闭；按最近活动倒序。每条带未读消息数与关联订单的脱敏摘要。
+      summary: 我的客服会话列表
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConversation'
+          description: ''
+    post:
+      operationId: conversation_create
+      description: order_no 必须是本人订单，他人订单与不存在订单同样返回 404 ORDER_NOT_FOUND。同一订单同时只允许一条未关闭会话，重复创建返回
+        409 CONVERSATION_ALREADY_OPEN，并在 fields.conversation_id 带回既有会话。新建会话状态为 waiting，等待客服领取。
+      summary: 针对本人订单发起客服会话
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/:
+    get:
+      operationId: conversation_retrieve
+      description: 发起人与已领取客服可读。管理员（is_staff_allowed）可只读，每次读取写一条 AuditLog（conversation.admin_view，不复制消息正文）。非成员与不存在的会话同样返回
+        404 CONVERSATION_NOT_FOUND。
+      summary: 会话详情：成员可读，管理员只读并留审计
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/close/:
+    post:
+      operationId: conversation_close
+      description: 发起人与已领取客服都能关闭；关闭后为终态，再发消息返回 409 CONVERSATION_CLOSED。重复关闭返回 200
+        且 changed=false，不刷新 closed_at。管理员只读返回 403；非成员 404。
+      summary: 关闭客服会话
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationCloseResponse'
+          description: ''
+  /api/v1/conversations/{id}/messages/:
+    get:
+      operationId: conversation_messages_list
+      description: 成员（发起人 / 已领取客服）可读；管理员只读并写 AuditLog。按 id 升序返回，next_after_id 直接作为下一次轮询的
+        after_id；has_more=true 表示还有积压，应立刻再拉一次。非成员与不存在的会话同样返回 404 CONVERSATION_NOT_FOUND。
+      summary: 按 after_id 增量拉取会话消息
+      parameters:
+      - in: query
+        name: after_id
+        schema:
+          type: integer
+        description: 只返回 id 大于该值的消息；缺省 0 表示从头拉
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: 每批条数，默认 50、上限 100
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+          description: ''
+    post:
+      operationId: conversation_messages_create
+      description: sender 恒为登录用户，请求体传 sender / sender_id / role 无效。同一 (conversation,
+        sender, client_message_id) 同正文重发返回 200 且 deduplicated=true，不新增行；同 ID 异正文返回
+        409 CLIENT_MESSAGE_ID_CONFLICT；正文为空或超过 2000 字返回 400 INVALID_MESSAGE_BODY；缺少
+        client_message_id 返回 400 CLIENT_MESSAGE_ID_REQUIRED。已关闭会话返回 409 CONVERSATION_CLOSED；管理员（只读）返回
+        403 FORBIDDEN；非成员 404。
+      summary: 发送一条消息（同 client_message_id 幂等）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSendResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSendResponse'
+          description: ''
+  /api/v1/conversations/{id}/read/:
+    post:
+      operationId: conversation_read
+      description: 会话成员各自一条游标，只前进不后退。message_id 不属于该会话或不是正整数返回 400 INVALID_READ_CURSOR；小于当前游标返回
+        409 CURSOR_NOT_ADVANCING（等于当前值是幂等 200，changed=false）；管理员只读、没有游标，返回 403 FORBIDDEN。响应带回推进后的
+        unread_count，前端可直接刷新未读徽标。
+      summary: 标记会话已读到某条消息
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadCursor'
+          description: ''
+  /api/v1/coupon-templates/:
+    get:
+      operationId: api_v1_coupon_templates_list
+      description: 只返回启用中的模板。登录用户会看到 claimed 与 claimable；未登录时 claimed 恒为 false，claimable
+        由模板时间与余量决定。
+      summary: 优惠券模板列表：未生效/过期/领完的也会带上不可领原因
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCouponTemplateList'
+          description: ''
+  /api/v1/coupon-templates/{id}/claim/:
+    post:
+      operationId: api_v1_coupon_templates_claim_create
+      description: 未生效、已过期、已停用或已领完返回 400/409 并带具体原因；同一用户重复领取返回 409 COUPON_ALREADY_CLAIMED。并发领取靠模板行锁与
+        (user, template) 唯一索引保证不超发。
+      summary: 领取优惠券：同用户同模板限领一次，限量模板领完即止
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Coupon'
+          description: ''
+  /api/v1/coupons/:
+    get:
+      operationId: api_v1_coupons_list
+      description: 查询集固定 filter(user=request.user)，不存在换 user_id 看别人券的入口。usable 与 unusable_reason
+        由服务端按小计、状态与有效期统一判定。
+      summary: 我的优惠券：只查本人，按小计给出适用性与不可用原因
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: subtotal
+        schema:
+          type: string
+        description: 当前订单小计；传入后每张券会带 usable / unusable_reason / discount_preview
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCouponList'
+          description: ''
+  /api/v1/notifications/:
+    get:
+      operationId: api_v1_notifications_list
+      description: 排序固定为 ID 倒序（新通知在前）。查询集固定 filter(user=request.user)，不存在换 user_id
+        看别人通知的入口。is_read 传入非 true/false 返回 400。
+      summary: 通知列表：只查本人，可按已读状态过滤
+      parameters:
+      - in: query
+        name: is_read
+        schema:
+          type: boolean
+        description: true 只看已读，false 只看未读，留空返回全部
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/notifications/{id}/read/:
+    post:
+      operationId: api_v1_notifications_read_create
+      description: 用 read_at IS NULL 条件更新，因此重复已读不会刷新已读时间、不改变未读数；响应带回最新 unread_count，前端无需自行减一。
+      summary: 单条已读：他人与不存在的通知同为 404，重复已读 changed=false
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkRead'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: api_v1_notifications_read_all_create
+      description: through_id 是调用方当前列表的最大 ID。服务端只更新 user=本人 AND read_at IS NULL AND
+        id <= through_id，因此在调用与写入之间新到的通知仍保持未读。缺少或非正整数返回 400 INVALID_THROUGH_ID。
+      summary: 批量已读：必须带 through_id，截止 ID 之后的新通知不被误标
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadAllRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadAllResponse'
+          description: ''
+  /api/v1/notifications/unread-count/:
+    get:
+      operationId: api_v1_notifications_unread_count_retrieve
+      description: 前端不要自行加减；列表与徽标都以后端返回的 unread_count 为准。
+      summary: 未读数：与列表 is_read=false 使用同一查询条件
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+          description: ''
+  /api/v1/orders/:
+    get:
+      operationId: api_v1_orders_list
+      description: 排序固定为创建时间倒序。查询他人订单不可能：过滤条件里带 user，不存在「换个 user_id 就能看别人订单」的入口。status
+        传入非法值返回 400 INVALID_ORDER_STATUS。
+      summary: 订单列表：只返回本人订单，可按状态筛选
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: 按状态筛选：pending_payment / paid / shipped / completed / cancelled
+          / closed，留空返回全部
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedOrderSummaryList'
+          description: ''
+  /api/v1/orders/{order_no}/:
+    get:
+      operationId: api_v1_orders_retrieve
+      description: 详情里的商品标题、规格、单价与收货地址都来自下单当时的快照，之后改商品或改地址都不会回溯。events 是按发生顺序排列的状态日志，每条带来源（用户操作
+        / 系统任务）。
+      summary: 订单详情：快照字段 + 状态日志，他人订单返回 404
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+          description: ''
+  /api/v1/orders/{order_no}/cancel/:
+    post:
+      operationId: api_v1_orders_cancel_create
+      description: 只有 pending_payment 的订单可以取消；取消后状态变为 cancelled，占用库存原子退回，响应里 stock_released=true。重复取消返回同一订单且
+        stock_released=false，不会二次释放；已关闭的订单返回 409 ORDER_NOT_CANCELLABLE；他人订单与不存在的订单同样返回
+        404。
+      summary: 取消待支付订单：释放占用库存，重复取消幂等
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderCancelRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{order_no}/confirm-receipt/:
+    post:
+      operationId: api_v1_orders_confirm_receipt_create
+      description: 只能确认自己名下、且已经发货的订单：他人订单与不存在的订单同样 404，未发货（待支付 / 已支付 / 已取消 / 已关闭）返回
+        409 ORDER_NOT_CONFIRMABLE。重复确认返回 200 且 changed=false，不会追加第二条事件；确认收货不动库存。每次成功确认写一条
+        completed 状态日志与一条 order.confirm_receipt 审计记录。
+      summary: 确认收货：仅本人可确认本人已发货订单，shipped → completed
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{order_no}/items/{item_id}/reviews/:
+    post:
+      operationId: api_v1_orders_items_reviews_create
+      description: 只有本人名下、状态为 completed 的订单项可以评价。他人订单与不存在订单同样 404 ORDER_NOT_FOUND；订单项不属于该订单返回
+        404 ORDER_ITEM_NOT_FOUND；未支付/未完成/已取消/已关闭返回 409 ORDER_NOT_COMPLETED；同一订单项重复或并发提交返回
+        409 REVIEW_ALREADY_EXISTS。rating 必须是 1 至 5 的整数，content 最多 1000 字且按纯文本保存。提交后状态为
+        pending，需运营审核后才会公开。
+      summary: 提交订单项评价：仅本人已完成订单可评价，同订单项只允许一条
+      parameters:
+      - in: path
+        name: item_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviewCreateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+  /api/v1/orders/{order_no}/mock-payments/:
+    post:
+      operationId: api_v1_orders_mock_payments_create
+      description: 全程不发生资金交易，响应里 is_mock 恒为 true。result=success 时订单转 paid 并同时扣减 stock_total
+        与 stock_reserved；result=failed / cancelled 只写流水，订单仍为 pending_payment、库存不变。金额只从订单读取，请求体里的
+        amount 一律忽略。订单已过期会先被就地关闭并返回 409 ORDER_EXPIRED；非待支付状态返回 409 ORDER_NOT_PAYABLE；他人订单与不存在的订单同样
+        404。
+      summary: 模拟支付：成功/失败/中止三选一，金额由订单决定，重复成功只有一个副作用
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: 幂等键（必填）；同键同参重放返回原流水，同键异参返回 409 IDEMPOTENCY_CONFLICT
+        required: true
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MockPaymentRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+          description: ''
+  /api/v1/orders/{order_no}/ship/:
+    post:
+      operationId: api_v1_orders_ship_create
+      description: 只有运营（role=operator/admin）可以发货，普通用户 403 FORBIDDEN，未登录 401。只有 paid
+        的订单可以发货：其余状态返回 409 ORDER_NOT_SHIPPABLE；已发货的单重复调用返回 200 且 changed=false，不会追加第二条事件。本接口不发生资金交易，也不采集物流单号（I05
+        不做物流接口）；发货不动库存——支付成功时件数已从 stock_total 与 stock_reserved 转出。每次成功发货写一条 shipped
+        状态日志与一条 order.ship 审计记录。
+      summary: 运营模拟发货：仅运营可调用，paid → shipped，重复发货幂等
+      parameters:
+      - in: path
+        name: order_no
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderShipRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/pages/{slug}/:
+    get:
+      operationId: api_v1_pages_retrieve
+      summary: 已发布的单页
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentPage'
+          description: ''
+  /api/v1/payments/:
+    get:
+      operationId: api_v1_payments_list
+      description: 按发生时间倒序分页。查询集固定带 order__user=request.user，他人的流水不会出现在列表里；显式传 order_no
+        时先校验归属，他人订单与不存在的订单同样返回 404 ORDER_NOT_FOUND。响应里 is_mock 恒为 true，金额是订单快照的应付金额，前端不得重算。
+      summary: 交易记录：只返回本人流水，可按订单号筛选
+      parameters:
+      - in: query
+        name: order_no
+        schema:
+          type: string
+        description: 只看某一单的流水；他人的单号与不存在的单号同样返回 404
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPaymentAttemptList'
+          description: ''
+  /api/v1/products/:
+    get:
+      operationId: api_v1_products_list
+      summary: 商品列表（分页上限 100）
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+        description: 分类 slug
+      - in: query
+        name: keyword
+        schema:
+          type: string
+        description: 标题/副标题关键词
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: sort
+        schema:
+          type: string
+          enum:
+          - newest
+          - oldest
+          - price_asc
+          - price_desc
+        description: 排序白名单，非白名单值返回 400 INVALID_SORT
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductListList'
+          description: ''
+  /api/v1/products/{id}/:
+    get:
+      operationId: api_v1_products_retrieve
+      summary: 商品详情
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+          description: ''
+  /api/v1/products/{id}/review-summary/:
+    get:
+      operationId: api_v1_products_review_summary_retrieve
+      description: review_count 为已通过评价数；rating_average 为这些评价的算术平均，保留两位小数。没有任何已通过评价时返回
+        0.00 / 0。商品不存在或已下架返回 404 NOT_FOUND。
+      summary: 商品评价汇总：只统计已通过项
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+          description: ''
+  /api/v1/products/{id}/reviews/:
+    get:
+      operationId: api_v1_products_reviews_retrieve
+      description: 只返回 status=approved 的评价，按提交时间倒序；待审与已拒绝的评价不出现。商品不存在或已下架返回 404 NOT_FOUND。响应不包含订单号、用户
+        ID、拒绝理由与审核人；用户名字段已脱敏。
+      summary: 商品公开评价列表：只含已通过项
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      tags:
+      - api
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPublicReview'
+          description: ''
+  /api/v1/support/conversations/:
+    get:
+      operationId: support_conversation_list
+      description: 仅 role=agent 可访问，其他角色返回 403 FORBIDDEN。status=waiting 为公共待领取池；status=active
+        / closed 只返回当前客服自己领取的会话。非法状态返回 400 INVALID_CONVERSATION_STATUS。
+      summary: 客服工作台会话队列
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - closed
+          - waiting
+        description: 默认 waiting；active / closed 只返回自己领取的
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConversation'
+          description: ''
+  /api/v1/support/conversations/{id}/claim/:
+    post:
+      operationId: support_conversation_claim
+      description: 仅 role=agent 可领取。两客服并发领取同一条会话时只有一个成功，另一个返回 409 CONVERSATION_ALREADY_CLAIMED；同一客服重复领取返回
+        200 且 changed=false；已关闭或不可领取返回 409 CONVERSATION_NOT_CLAIMABLE。
+      summary: 客服领取待处理会话
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationClaimResponse'
+          description: ''
+  /api/v1/users/me/:
+    get:
+      operationId: api_v1_users_me_retrieve
+      summary: 当前登录用户
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+    patch:
+      operationId: api_v1_users_me_partial_update
+      summary: 修改昵称/邮箱（role 与 is_active 不可改）
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/v1/users/me/change-password/:
+    post:
+      operationId: api_v1_users_me_change_password_create
+      summary: 修改密码：成功后提升 auth_version 并换发新会话
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+          description: ''
+  /health/live/:
+    get:
+      operationId: health_live_retrieve
+      summary: 存活探针：只代表进程在跑
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Liveness'
+          description: ''
+  /health/ready/:
+    get:
+      operationId: health_ready_retrieve
+      summary: 就绪探针：数据库或缓存不可用时返回 503 degraded
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+          description: ''
+components:
+  schemas:
+    Address:
+      type: object
+      description: Address payload; ``user`` is always taken from the session, never
+        the body.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        recipient:
+          type: string
+          maxLength: 50
+        phone:
+          type: string
+          title: 联系电话
+          pattern: ^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$
+          maxLength: 20
+        province:
+          type: string
+          maxLength: 50
+        city:
+          type: string
+          maxLength: 50
+        district:
+          type: string
+          maxLength: 50
+        detail:
+          type: string
+          maxLength: 200
+        is_default:
+          type: boolean
+          default: false
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 创建时间
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 更新时间
+      required:
+      - city
+      - created_at
+      - detail
+      - district
+      - id
+      - phone
+      - province
+      - recipient
+      - updated_at
+    AddressRequest:
+      type: object
+      description: Address payload; ``user`` is always taken from the session, never
+        the body.
+      properties:
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          minLength: 1
+          title: 联系电话
+          pattern: ^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$
+          maxLength: 20
+        province:
+          type: string
+          minLength: 1
+          maxLength: 50
+        city:
+          type: string
+          minLength: 1
+          maxLength: 50
+        district:
+          type: string
+          minLength: 1
+          maxLength: 50
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 200
+        is_default:
+          type: boolean
+          default: false
+      required:
+      - city
+      - detail
+      - district
+      - phone
+      - province
+      - recipient
+    AuthResult:
+      type: object
+      description: 登录/注册/刷新/改密的统一响应体；refresh 不进 body，只走 HttpOnly Cookie。
+      properties:
+        access:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access
+      - user
+    Banner:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          title: 标题
+          maxLength: 120
+        image_path:
+          type: string
+          title: 图片地址
+          maxLength: 500
+        target_url:
+          type: string
+          title: 跳转链接
+          maxLength: 500
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: 排序
+      required:
+      - id
+      - image_path
+      - title
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        sku_id:
+          type: string
+          readOnly: true
+        product_id:
+          type: string
+          readOnly: true
+        product_title:
+          type: string
+          readOnly: true
+        sku_code:
+          type: string
+          readOnly: true
+        attributes:
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+          title: 数量
+        line_amount:
+          type: string
+          readOnly: true
+        selected:
+          type: boolean
+          title: 结算时勾选
+        stock_available:
+          type: integer
+          readOnly: true
+        available:
+          type: boolean
+          readOnly: true
+        unavailable_reason:
+          type: string
+          readOnly: true
+      required:
+      - attributes
+      - available
+      - id
+      - line_amount
+      - product_id
+      - product_title
+      - sku_code
+      - sku_id
+      - stock_available
+      - unavailable_reason
+      - unit_price
+    CartItemWriteRequest:
+      type: object
+      description: 写入载荷。数量下限/上限在服务层统一报 INVALID_QUANTITY，这里只做类型校验。
+      properties:
+        sku_id:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+        selected:
+          type: boolean
+          default: true
+      required:
+      - quantity
+      - sku_id
+    CartSummary:
+      type: object
+      description: '`GET /cart/` 的响应形态，供 OpenAPI 使用（不是 ModelSerializer）。'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        selected_count:
+          type: integer
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        has_unavailable:
+          type: boolean
+      required:
+      - has_unavailable
+      - items
+      - selected_count
+      - subtotal
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          title: 名称
+          maxLength: 64
+        slug:
+          type: string
+          title: 标识
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent_id:
+          type: integer
+          nullable: true
+          title: 上级分类
+          readOnly: true
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: 排序
+      required:
+      - id
+      - name
+      - parent_id
+      - slug
+    ChangePasswordRequest:
+      type: object
+      properties:
+        old_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+        new_password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+      - new_password
+      - old_password
+    ContentPage:
+      type: object
+      properties:
+        slug:
+          type: string
+          title: 标识
+          maxLength: 64
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          title: 标题
+          maxLength: 200
+        body:
+          type: string
+          title: 正文
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          title: 发布时间
+      required:
+      - slug
+      - title
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - assigned_agent
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationClaimResponse:
+      type: object
+      description: 领取结果：``changed=False`` 表示同一客服重复领取，不是错误。
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        changed:
+          type: boolean
+      required:
+      - assigned_agent
+      - changed
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationCloseResponse:
+      type: object
+      description: 关闭结果：``changed=False`` 表示此前已关闭，不是错误。
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        changed:
+          type: boolean
+      required:
+      - assigned_agent
+      - changed
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationCreateRequestRequest:
+      type: object
+      properties:
+        order_no:
+          type: string
+          minLength: 1
+          maxLength: 32
+      required:
+      - order_no
+    ConversationOrderSummary:
+      type: object
+      description: |-
+        会话关联订单的脱敏摘要（无地址、无手机号、无用户 ID）。
+
+        类名必须带 ``Conversation`` 前缀：drf-spectacular 按类名生成组件名，
+        与 ``orders.serializers.OrderSummarySerializer`` 同名会触发 schema 警告。
+      properties:
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - created_at
+      - order_no
+      - payable_amount
+      - status
+      - status_display
+    Coupon:
+      type: object
+      description: |-
+        用户券：状态、有效期、适用性与可优惠金额。
+
+        ``usable`` / ``unusable_reason`` 由服务端按当前小计计算，前端不得自行判断。
+      properties:
+        id:
+          type: string
+        coupon_no:
+          type: string
+        template_id:
+          type: string
+        template_name:
+          type: string
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        min_spend:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        status:
+          type: string
+        status_display:
+          type: string
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        usable:
+          type: boolean
+        unusable_reason:
+          type: string
+        discount_preview:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - coupon_no
+      - discount_amount
+      - discount_preview
+      - id
+      - min_spend
+      - status
+      - status_display
+      - template_id
+      - template_name
+      - unusable_reason
+      - usable
+      - valid_from
+      - valid_until
+    CouponTemplate:
+      type: object
+      description: 模板列表行：带当前用户是否已领、是否可领与不可领原因。
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        min_spend:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total_quantity:
+          type: integer
+        issued_count:
+          type: integer
+        remaining:
+          type: integer
+        is_active:
+          type: boolean
+        claim_start:
+          type: string
+          format: date-time
+          nullable: true
+        claim_end:
+          type: string
+          format: date-time
+          nullable: true
+        valid_days:
+          type: integer
+        claimed:
+          type: boolean
+        claimable:
+          type: boolean
+        claim_block_reason:
+          type: string
+      required:
+      - claim_block_reason
+      - claim_end
+      - claim_start
+      - claimable
+      - claimed
+      - description
+      - discount_amount
+      - id
+      - is_active
+      - issued_count
+      - min_spend
+      - name
+      - remaining
+      - total_quantity
+      - valid_days
+    CsrfResult:
+      type: object
+      properties:
+        csrf_token:
+          type: string
+      required:
+      - csrf_token
+    Liveness:
+      type: object
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+      required:
+      - service
+      - status
+    LogoutResult:
+      type: object
+      properties:
+        logged_out:
+          type: boolean
+      required:
+      - logged_out
+    MarkRead:
+      type: object
+      description: 单条已读的响应：带回通知体与最新未读数，前端不用再算。
+      properties:
+        id:
+          type: string
+        changed:
+          type: boolean
+        unread_count:
+          type: integer
+        notification:
+          $ref: '#/components/schemas/Notification'
+      required:
+      - changed
+      - id
+      - notification
+      - unread_count
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        conversation_id:
+          type: string
+        sender_role:
+          type: string
+        sender_display:
+          type: string
+        body:
+          type: string
+        is_mine:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - body
+      - conversation_id
+      - created_at
+      - id
+      - is_mine
+      - sender_display
+      - sender_role
+    MessageCreateRequestRequest:
+      type: object
+      description: |-
+        发送消息：只接受这两个字段。
+
+        长度与必填校验刻意留给服务层（``INVALID_MESSAGE_BODY`` /
+        ``CLIENT_MESSAGE_ID_REQUIRED``），避免 400 码在序列化器与服务层出现两套口径。
+        ``sender`` / ``sender_id`` / ``role`` 即使传了也不会被读取。
+      properties:
+        client_message_id:
+          type: string
+          default: ''
+        body:
+          type: string
+          default: ''
+    MessagePage:
+      type: object
+      description: 增量拉取响应：``next_after_id`` 直接作为下一次轮询的 ``after_id``。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_after_id:
+          type: string
+        has_more:
+          type: boolean
+      required:
+      - has_more
+      - items
+      - next_after_id
+    MessageSendResponse:
+      type: object
+      description: 发送结果：``deduplicated=true`` 表示命中同一 ``client_message_id`` 的旧消息。
+      properties:
+        id:
+          type: string
+        conversation_id:
+          type: string
+        sender_role:
+          type: string
+        sender_display:
+          type: string
+        body:
+          type: string
+        is_mine:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        deduplicated:
+          type: boolean
+      required:
+      - body
+      - conversation_id
+      - created_at
+      - deduplicated
+      - id
+      - is_mine
+      - sender_display
+      - sender_role
+    MockPaymentRequestRequest:
+      type: object
+      description: '``POST /orders/<order_no>/mock-payments/`` 的请求体。'
+      properties:
+        result:
+          $ref: '#/components/schemas/ResultEnum'
+        note:
+          type: string
+          default: ''
+          maxLength: 120
+      required:
+      - result
+    Notification:
+      type: object
+      description: 单条通知：标题/正文/分类/跳转为快照，``is_read`` 由 ``read_at`` 推导。
+      properties:
+        id:
+          type: string
+        event_key:
+          type: string
+        category:
+          type: string
+        category_display:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        link:
+          type: string
+        order_no:
+          type: string
+        coupon_no:
+          type: string
+        is_read:
+          type: boolean
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - body
+      - category
+      - category_display
+      - coupon_no
+      - created_at
+      - event_key
+      - id
+      - is_read
+      - link
+      - order_no
+      - read_at
+      - title
+    Order:
+      type: object
+      description: 订单详情：金额、地址快照与订单项都来自下单当时的副本。
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        coupon_no:
+          type: string
+        coupon_title:
+          type: string
+        address:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancel_reason:
+          type: string
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          description: 当前操作者可执行的动作（pay/cancel/ship/confirm_receipt）；为空表示没有可用按钮
+        changed:
+          type: boolean
+          default: false
+        replayed:
+          type: boolean
+          default: false
+        stock_released:
+          type: boolean
+          default: false
+      required:
+      - address
+      - allowed_actions
+      - cancelled_at
+      - closed_at
+      - created_at
+      - discount_amount
+      - expires_at
+      - id
+      - items
+      - order_no
+      - payable_amount
+      - shipping_amount
+      - status
+      - status_display
+      - subtotal
+    OrderCancelRequestRequest:
+      type: object
+      description: '``POST /orders/<order_no>/cancel/`` 的请求体；原因只做留痕，不影响状态机。'
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 120
+    OrderCreateRequestRequest:
+      type: object
+      description: |-
+        ``POST /checkout/orders/`` 的请求体。
+
+        ``items`` 省略时取购物车勾选项；``expected_total`` 与服务端重算不一致则 409；
+        ``idempotency_key`` 也可以放在 ``Idempotency-Key`` 请求头里（头优先）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLineInputRequest'
+        address_id:
+          type: string
+          nullable: true
+        expected_total:
+          type: string
+          nullable: true
+        coupon_id:
+          type: string
+          nullable: true
+        idempotency_key:
+          type: string
+          nullable: true
+          maxLength: 64
+    OrderDetail:
+      type: object
+      description: '``GET /orders/<order_no>/``：详情比创建响应多一段状态日志。'
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        coupon_no:
+          type: string
+        coupon_title:
+          type: string
+        address:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        shipped_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancel_reason:
+          type: string
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          description: 当前操作者可执行的动作（pay/cancel/ship/confirm_receipt）；为空表示没有可用按钮
+        changed:
+          type: boolean
+          default: false
+        replayed:
+          type: boolean
+          default: false
+        stock_released:
+          type: boolean
+          default: false
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+      required:
+      - address
+      - allowed_actions
+      - cancelled_at
+      - closed_at
+      - created_at
+      - discount_amount
+      - events
+      - expires_at
+      - id
+      - items
+      - order_no
+      - payable_amount
+      - shipping_amount
+      - status
+      - status_display
+      - subtotal
+    OrderEvent:
+      type: object
+      description: 状态日志一行：谁在什么时候把订单从哪个状态推到哪个状态。
+      properties:
+        id:
+          type: integer
+        event_type:
+          type: string
+        event_type_display:
+          type: string
+        from_status:
+          type: string
+        to_status:
+          type: string
+        to_status_display:
+          type: string
+        source:
+          type: string
+        source_display:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - event_type
+      - event_type_display
+      - from_status
+      - id
+      - source
+      - source_display
+      - to_status
+      - to_status_display
+    OrderItem:
+      type: object
+      description: 订单项只输出快照字段，不回读商品当前信息。
+      properties:
+        id:
+          type: integer
+        sku_id:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: {}
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+        line_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        review:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: 本人对这条订单项的评价摘要；未评价为 null
+        can_review:
+          type: boolean
+          description: 能否提交评价：本人 + 已完成 + 尚未评价，由服务端判定
+      required:
+      - attributes
+      - can_review
+      - id
+      - line_amount
+      - product_title
+      - quantity
+      - review
+      - sku_code
+      - sku_id
+      - unit_price
+    OrderShipRequestRequest:
+      type: object
+      description: |-
+        ``POST /orders/<order_no>/ship/`` 的请求体（仅运营）。
+
+        I05 不做物流单号与承运商接口，``note`` 只作为发货留痕写进状态日志与审计。
+      properties:
+        note:
+          type: string
+          default: ''
+          maxLength: 120
+    OrderSummary:
+      type: object
+      description: '``GET /orders/`` 的列表行；``titles`` 只取前三件商品，足够辨认订单。'
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        item_count:
+          type: integer
+        titles:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - cancelled_at
+      - closed_at
+      - created_at
+      - expires_at
+      - id
+      - item_count
+      - order_no
+      - payable_amount
+      - status
+      - status_display
+      - titles
+    PaginatedConversation:
+      type: object
+      description: 会话列表分页信封（与 ``StandardPagination`` 输出一致）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    PaginatedCouponList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedCouponTemplateList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CouponTemplate'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedNotificationList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedOrderSummaryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedPaymentAttemptList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentAttempt'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedProductListList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductList'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+    PaginatedPublicReview:
+      type: object
+      description: 公开评价列表的分页信封（与 ``StandardPagination`` 输出一致）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicReview'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
+    PatchedAddressRequest:
+      type: object
+      description: Address payload; ``user`` is always taken from the session, never
+        the body.
+      properties:
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          minLength: 1
+          title: 联系电话
+          pattern: ^(1[3-9]\d{9}|0\d{2,3}-?\d{7,8})$
+          maxLength: 20
+        province:
+          type: string
+          minLength: 1
+          maxLength: 50
+        city:
+          type: string
+          minLength: 1
+          maxLength: 50
+        district:
+          type: string
+          minLength: 1
+          maxLength: 50
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 200
+        is_default:
+          type: boolean
+          default: false
+    PatchedCartItemPatchRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+        selected:
+          type: boolean
+    PatchedProfileRequest:
+      type: object
+      description: Only whitelisted fields are writable; role/is_active are server-controlled.
+      properties:
+        nickname:
+          type: string
+          title: 昵称
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          title: 邮箱
+          maxLength: 254
+    PaymentAttempt:
+      type: object
+      description: 一条模拟流水：金额来自订单，``is_mock`` 恒为 true。
+      properties:
+        id:
+          type: string
+        attempt_no:
+          type: string
+        order_no:
+          type: string
+        order_status:
+          type: string
+        order_status_display:
+          type: string
+        result:
+          type: string
+        result_display:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        is_mock:
+          type: boolean
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+          default: false
+      required:
+      - amount
+      - attempt_no
+      - created_at
+      - id
+      - is_mock
+      - note
+      - order_no
+      - order_status
+      - order_status_display
+      - result
+      - result_display
+    ProductDetail:
+      type: object
+      description: Card payload for lists; price range and cover are computed from
+        prefetched data.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          title: 标题
+          maxLength: 200
+        slug:
+          type: string
+          title: 标识
+          maxLength: 200
+          pattern: ^[-a-zA-Z0-9_]+$
+        subtitle:
+          type: string
+          title: 副标题
+          maxLength: 200
+        category_id:
+          type: integer
+          title: 分类
+          readOnly: true
+        category_name:
+          type: string
+          readOnly: true
+        price_min:
+          type: string
+          readOnly: true
+        price_max:
+          type: string
+          readOnly: true
+        cover_image:
+          type: string
+          readOnly: true
+        is_featured:
+          type: boolean
+          title: 首页推荐
+        description:
+          type: string
+          title: 描述
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+          readOnly: true
+        skus:
+          type: array
+          items: {}
+          readOnly: true
+      required:
+      - category_id
+      - category_name
+      - cover_image
+      - id
+      - images
+      - price_max
+      - price_min
+      - skus
+      - slug
+      - title
+    ProductImage:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        path:
+          type: string
+          title: 图片地址
+          maxLength: 500
+        alt_text:
+          type: string
+          title: 替代文本
+          maxLength: 200
+        sort_order:
+          type: integer
+          maximum: 2147483647
+          minimum: -2147483648
+          title: 排序
+      required:
+      - id
+    ProductList:
+      type: object
+      description: Card payload for lists; price range and cover are computed from
+        prefetched data.
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          title: 标题
+          maxLength: 200
+        slug:
+          type: string
+          title: 标识
+          maxLength: 200
+          pattern: ^[-a-zA-Z0-9_]+$
+        subtitle:
+          type: string
+          title: 副标题
+          maxLength: 200
+        category_id:
+          type: integer
+          title: 分类
+          readOnly: true
+        category_name:
+          type: string
+          readOnly: true
+        price_min:
+          type: string
+          readOnly: true
+        price_max:
+          type: string
+          readOnly: true
+        cover_image:
+          type: string
+          readOnly: true
+        is_featured:
+          type: boolean
+          title: 首页推荐
+      required:
+      - category_id
+      - category_name
+      - cover_image
+      - id
+      - price_max
+      - price_min
+      - slug
+      - title
+    PublicReview:
+      type: object
+      description: |-
+        商品页公开评价：**不返回**订单号、用户 ID、拒绝理由与审核人等内部字段。
+
+        ``content`` 按纯文本原样输出（不做 HTML 转义或标签解析），前端用文本插值显示，
+        因此 ``<script>`` 只会显示成文字。
+      properties:
+        id:
+          type: string
+        rating:
+          type: integer
+        content:
+          type: string
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        reviewer:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - content
+      - created_at
+      - id
+      - product_title
+      - rating
+      - reviewer
+      - sku_code
+    Quote:
+      type: object
+      description: '``POST /checkout/quote/`` 的响应体，同时作为 OpenAPI 契约。'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLine'
+        item_count:
+          type: integer
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        discount_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        shipping_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        address:
+          allOf:
+          - $ref: '#/components/schemas/QuoteAddress'
+          nullable: true
+        coupon:
+          allOf:
+          - $ref: '#/components/schemas/Coupon'
+          nullable: true
+        coupon_options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coupon'
+        can_submit:
+          type: boolean
+        blocking_reasons:
+          type: array
+          items:
+            type: string
+      required:
+      - address
+      - blocking_reasons
+      - can_submit
+      - discount_amount
+      - item_count
+      - items
+      - payable_amount
+      - shipping_amount
+      - subtotal
+    QuoteAddress:
+      type: object
+      properties:
+        id:
+          type: string
+        recipient:
+          type: string
+        phone:
+          type: string
+        province:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        detail:
+          type: string
+        full_address:
+          type: string
+      required:
+      - city
+      - detail
+      - district
+      - full_address
+      - id
+      - phone
+      - province
+      - recipient
+    QuoteLine:
+      type: object
+      properties:
+        sku_id:
+          type: string
+        product_id:
+          type: string
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: {}
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        quantity:
+          type: integer
+        line_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        available:
+          type: boolean
+        unavailable_reason:
+          type: string
+      required:
+      - attributes
+      - available
+      - line_amount
+      - product_id
+      - product_title
+      - quantity
+      - sku_code
+      - sku_id
+      - unavailable_reason
+      - unit_price
+    QuoteLineInputRequest:
+      type: object
+      properties:
+        sku_id:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - quantity
+      - sku_id
+    QuoteRequestRequest:
+      type: object
+      description: '``items`` 省略时按购物车勾选项报价；``expected_total`` 用于 409 比对。'
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuoteLineInputRequest'
+        address_id:
+          type: string
+          nullable: true
+        expected_total:
+          type: string
+          nullable: true
+        coupon_id:
+          type: string
+          nullable: true
+    ReadAllRequestRequest:
+      type: object
+      description: 批量已读请求：``through_id`` 必填，是调用方当前列表的最大 ID。
+      properties:
+        through_id:
+          type: integer
+          minimum: 1
+      required:
+      - through_id
+    ReadAllResponse:
+      type: object
+      properties:
+        marked:
+          type: integer
+        unread_count:
+          type: integer
+        through_id:
+          type: integer
+      required:
+      - marked
+      - through_id
+      - unread_count
+    ReadCursor:
+      type: object
+      properties:
+        last_read_message_id:
+          type: integer
+        unread_count:
+          type: integer
+        changed:
+          type: boolean
+      required:
+      - changed
+      - last_read_message_id
+      - unread_count
+    ReadCursorRequestRequest:
+      type: object
+      description: |-
+        标记已读：只接受 ``message_id``，游标归属由登录态决定。
+
+        ``message_id`` 用 CharField 接住：类型/范围校验统一交给服务层，
+        避免序列化器与服务层各有一套 400 码（``INVALID_REQUEST`` vs
+        ``INVALID_READ_CURSOR``），前端只需认后者。
+      properties:
+        message_id:
+          type: string
+          default: ''
+    Readiness:
+      type: object
+      properties:
+        status:
+          type: string
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - checks
+      - status
+    RegisterRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 32
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+        nickname:
+          type: string
+          default: ''
+          maxLength: 50
+        email:
+          type: string
+          format: email
+          default: ''
+      required:
+      - password
+      - username
+    ResultEnum:
+      enum:
+      - success
+      - failed
+      - cancelled
+      type: string
+      description: |-
+        * `success` - 模拟支付成功
+        * `failed` - 模拟支付失败
+        * `cancelled` - 用户中止支付
+    Review:
+      type: object
+      description: 提交后的评价：状态与拒绝理由都返回，供订单页显示审核进度。
+      properties:
+        id:
+          type: string
+        order_no:
+          type: string
+        order_item_id:
+          type: string
+        product_id:
+          type: string
+          nullable: true
+        product_title:
+          type: string
+        sku_code:
+          type: string
+        rating:
+          type: integer
+        content:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        reject_reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - content
+      - created_at
+      - id
+      - order_item_id
+      - order_no
+      - product_id
+      - product_title
+      - rating
+      - reject_reason
+      - reviewed_at
+      - sku_code
+      - status
+      - status_display
+    ReviewCreateRequestRequest:
+      type: object
+      properties:
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        content:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - rating
+    ReviewSummary:
+      type: object
+      description: 商品评价汇总：只统计已通过项。
+      properties:
+        rating_average:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+        review_count:
+          type: integer
+      required:
+      - rating_average
+      - review_count
+    RoleEnum:
+      enum:
+      - user
+      - operator
+      - agent
+      - admin
+      type: string
+      description: |-
+        * `user` - 用户
+        * `operator` - 运营
+        * `agent` - 客服
+        * `admin` - 管理员
+    ShopTokenObtainPairRequest:
+      type: object
+      description: Login by username + password; adds auth_version claims and user
+        payload.
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    UnreadCount:
+      type: object
+      properties:
+        unread_count:
+          type: integer
+      required:
+      - unread_count
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          title: 用户名
+        nickname:
+          type: string
+          readOnly: true
+          title: 昵称
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: 邮箱
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+          title: 角色
+        must_change_password:
+          type: boolean
+          readOnly: true
+          title: 需强制修改密码
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+          title: 注册时间
+      required:
+      - date_joined
+      - email
+      - id
+      - must_change_password
+      - nickname
+      - role
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
