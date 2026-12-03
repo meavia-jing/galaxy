@@ -41,3 +41,17 @@ def conversation_payload(
         "claimed_at": conversation.claimed_at,
         "closed_at": conversation.closed_at,
     }
+
+
+def message_payload(message, *, viewer) -> dict:
+    """一条消息的对外字段；正文原样输出（纯文本，前端用文本插值）。"""
+    sender = message.sender
+    return {
+        "id": str(message.pk),
+        "conversation_id": str(message.conversation_id),
+        "sender_role": message.sender_role,
+        "sender_display": sender.display_name if sender is not None else "",
+        "body": message.body,
+        "is_mine": message.sender_id == getattr(viewer, "pk", None),
+        "created_at": message.created_at,
+    }

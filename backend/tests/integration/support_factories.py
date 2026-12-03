@@ -6,7 +6,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.utils import timezone
+
 from apps.orders.models import Order
+from apps.support.models import Conversation
 
 
 def make_order(user, *, status: str = Order.Status.COMPLETED, amount: str = "30.00") -> Order:
@@ -15,4 +18,17 @@ def make_order(user, *, status: str = Order.Status.COMPLETED, amount: str = "30.
         status=status,
         subtotal=Decimal(amount),
         payable_amount=Decimal(amount),
+    )
+
+
+def make_conversation(
+    user, *, status: str = Conversation.Status.WAITING, agent=None
+) -> Conversation:
+    """造一条会话；有领取客服时把 ``claimed_at`` 一并写实（状态 CHECK 要求）。"""
+    return Conversation.objects.create(
+        user=user,
+        order=make_order(user),
+        status=status,
+        assigned_agent=agent,
+        claimed_at=None if agent is None else timezone.now(),
     )

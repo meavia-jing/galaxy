@@ -20,14 +20,18 @@ from common.pagination import StandardPagination
 from . import selectors
 from .models import Conversation
 from .permissions import IsAgent
-from .presenters import conversation_payload
+from .presenters import conversation_payload, message_payload
 from .serializers import (
     ConversationClaimResponseSerializer,
     ConversationCreateRequestSerializer,
     ConversationSerializer,
+    MessageCreateRequestSerializer,
+    MessagePageSerializer,
+    MessageSendResponseSerializer,
+    MessageSerializer,
     PaginatedConversationSerializer,
 )
-from .services import claim_conversation, conversation_for_read, create_conversation
+from .services import claim_conversation, conversation_for_read, create_conversation, post_message
 
 
 class ConversationListCreateView(APIView):
@@ -179,3 +183,77 @@ class SupportConversationClaimView(APIView):
         data = conversation_payload(row or conversation, viewer_role="agent")
         data["changed"] = changed
         return Response(ConversationClaimResponseSerializer(data).data)
+
+
+class ConversationMessagesView(APIView):
+    """GET /conversations/<id>/messages/ 增量拉取；POST 发送一条消息。"""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="conversation_messages_list",
+        parameters=[
+            OpenApiParameter(
+                "after_id",
+                int,
+                description="只返回 id 大于该值的消息；缺省 0 表示从头拉",
+            ),
+            OpenApiParameter("limit", int, description="每批条数，默认 50、上限 100"),
+        ],
+        responses=MessagePageSerializer,
+        summary="按 after_id 增量拉取会话消息",
+        description=(
+            "成员（发起人 / 已领取客服）可读；管理员只读并写 AuditLog。"
+            "按 id 升序返回，next_after_id 直接作为下一次轮询的 after_id；"
+            "has_more=true 表示还有积压，应立刻再拉一次。"
+            "非成员与不存在的会话同样返回 404 CONVERSATION_NOT_FOUND。"
+        ),
+    )
+    def get(self, request: Request, pk: int) -> Response:
+        conversation, role = conversation_for_read(
+            request.user, pk, request_id=getattr(request, "request_id", "")
+        )
+        after_id = selectors.parse_after_id(request.query_params.get("after_id"))
+        limit = selectors.parse_limit(request.query_params.get("limit"))
+        rows, has_more = selectors.messages_after(
+            conversation, after_id=after_id, limit=limit
+        )
+        items = [message_payload(row, viewer=request.user) for row in rows]
+        next_after_id = rows[-1].pk if rows else after_id
+        payload = {
+            "items": MessageSerializer(items, many=True).data,
+            "next_after_id": str(next_after_id),
+            "has_more": has_more,
+        }
+        return Response(MessagePageSerializer(payload).data)
+
+    @extend_schema(
+        operation_id="conversation_messages_create",
+        request=MessageCreateRequestSerializer,
+        responses={201: MessageSendResponseSerializer, 200: MessageSendResponseSerializer},
+        summary="发送一条消息（同 client_message_id 幂等）",
+        description=(
+            "sender 恒为登录用户，请求体传 sender / sender_id / role 无效。"
+            "同一 (conversation, sender, client_message_id) 同正文重发返回 200 且 "
+            "deduplicated=true，不新增行；同 ID 异正文返回 409 "
+            "CLIENT_MESSAGE_ID_CONFLICT；正文为空或超过 2000 字返回 400 "
+            "INVALID_MESSAGE_BODY；缺少 client_message_id 返回 400 "
+            "CLIENT_MESSAGE_ID_REQUIRED。已关闭会话返回 409 CONVERSATION_CLOSED；"
+            "管理员（只读）返回 403 FORBIDDEN；非成员 404。"
+        ),
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        payload = MessageCreateRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        message, created = post_message(
+            request.user,
+            pk,
+            client_message_id=payload.validated_data.get("client_message_id"),
+            body=payload.validated_data.get("body"),
+        )
+        data = message_payload(message, viewer=request.user)
+        data["deduplicated"] = not created
+        return Response(
+            MessageSendResponseSerializer(data).data,
+            status=201 if created else 200,
+        )

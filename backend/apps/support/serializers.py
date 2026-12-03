@@ -58,3 +58,43 @@ class PaginatedConversationSerializer(serializers.Serializer):
     page = serializers.IntegerField()
     page_size = serializers.IntegerField()
     total = serializers.IntegerField()
+
+
+class MessageCreateRequestSerializer(serializers.Serializer):
+    """发送消息：只接受这两个字段。
+
+    长度与必填校验刻意留给服务层（``INVALID_MESSAGE_BODY`` /
+    ``CLIENT_MESSAGE_ID_REQUIRED``），避免 400 码在序列化器与服务层出现两套口径。
+    ``sender`` / ``sender_id`` / ``role`` 即使传了也不会被读取。
+    """
+
+    client_message_id = serializers.CharField(
+        required=False, allow_blank=True, default="", trim_whitespace=False
+    )
+    body = serializers.CharField(
+        required=False, allow_blank=True, default="", trim_whitespace=False
+    )
+
+
+class MessageSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    conversation_id = serializers.CharField()
+    sender_role = serializers.CharField()
+    sender_display = serializers.CharField()
+    body = serializers.CharField(allow_blank=True)
+    is_mine = serializers.BooleanField()
+    created_at = serializers.DateTimeField()
+
+
+class MessageSendResponseSerializer(MessageSerializer):
+    """发送结果：``deduplicated=true`` 表示命中同一 ``client_message_id`` 的旧消息。"""
+
+    deduplicated = serializers.BooleanField()
+
+
+class MessagePageSerializer(serializers.Serializer):
+    """增量拉取响应：``next_after_id`` 直接作为下一次轮询的 ``after_id``。"""
+
+    items = MessageSerializer(many=True)
+    next_after_id = serializers.CharField()
+    has_more = serializers.BooleanField()
