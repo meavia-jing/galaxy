@@ -122,6 +122,19 @@ test.describe('客服对话', () => {
         conversationId = page.url().split('/conversations/')[1]
         await expect(page.locator('.conv-tag')).toHaveText('待领取')
 
+        // 1.1) 390×844 窄屏不许横向滚动：下拉里是最长的「单号 · 状态 · 商品名」，
+        // 一旦 grid 列按 max-content 撑开就会整页溢出（I09 §4 第 5 行）。
+        await page.setViewportSize({ width: 390, height: 844 })
+        for (const path of ['/conversations', `/conversations/${conversationId}`]) {
+          await page.goto(path)
+          await page.waitForLoadState('networkidle')
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          )
+          expect(overflow, `${path} 在 390px 出现横向滚动 ${overflow}px`).toBeLessThanOrEqual(1)
+        }
+        await page.setViewportSize({ width: 1280, height: 900 })
+
         // 2) 客服领取：待领取池里能看到这一条，领取后进入处理中。
         agentContext = await browser.newContext()
         const agentPage = await agentContext.newPage()

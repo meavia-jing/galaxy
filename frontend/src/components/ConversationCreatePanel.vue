@@ -98,6 +98,9 @@ onMounted(loadOrders)
 .conv-create {
   margin-top: 14px;
   display: grid;
+  /* 单列必须 minmax(0, 1fr)：默认 auto 列会按 <select> 里最长选项的
+     max-content 撑开（单号 + 状态 + 商品名），390 px 下把整页撑出横向滚动。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
