@@ -44,6 +44,7 @@ from apps.notifications.models import Notification, NotificationOutbox
 from apps.orders.models import Order, OrderEvent
 from apps.payments.models import PaymentAttempt
 from apps.reviews.models import Review
+from apps.support.models import Conversation
 
 # 与 frontend/e2e/*.spec.ts 里 uniqueUsername('<prefix>') 的取值保持一致；
 # 新增用例若用了新前缀，两处要一起改，否则清理会漏。
@@ -58,6 +59,7 @@ E2E_PREFIXES = (
     "flow",
     "notif",
     "review",
+    "chat",
 )
 
 PENDING = Order.Status.PENDING_PAYMENT
@@ -122,6 +124,7 @@ def collect_targets(prefixes=E2E_PREFIXES) -> dict:
         "outbox_count": NotificationOutbox.objects.filter(user_id__in=pks).count(),
         "coupon_event_count": CouponEvent.objects.filter(user_id__in=pks).count(),
         "review_count": Review.objects.filter(user_id__in=pks).count(),
+        "conversation_count": Conversation.objects.filter(user_id__in=pks).count(),
     }
 
 
@@ -145,6 +148,8 @@ def purge(targets: dict) -> dict:
         OrderEvent.objects.filter(order__in=orders).delete()
         # 评价随订单/用户级联删除；显式删是为了在摘要里报数量（E2E 会造评价）。
         Review.objects.filter(user_id__in=user_pks).delete()
+        # 会话对订单是 PROTECT，必须先删（消息与已读游标随会话级联）。
+        Conversation.objects.filter(user_id__in=user_pks).delete()
         orders.delete()
 
         # 通知与投递任务都挂在用户上（CASCADE），但显式删是为了能在摘要里报数量；
@@ -171,6 +176,7 @@ def purge(targets: dict) -> dict:
         "outbox": targets["outbox_count"],
         "coupon_events": targets["coupon_event_count"],
         "reviews": targets["review_count"],
+        "conversations": targets["conversation_count"],
         **restored,
     }
 

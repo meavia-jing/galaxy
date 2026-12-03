@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.payments",
     "apps.notifications",
     "apps.reviews",
+    "apps.support",
     "apps.core",
 ]
 

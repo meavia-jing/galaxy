@@ -1,0 +1,91 @@
+"""会话查询出口（I09-T01）。
+
+所有列表查询都在这里收口，视图不直接拼 ``Conversation.objects.filter(...)``：
+
+* 本人列表固定 ``user=request.user``；
+* 客服队列：``waiting`` 是公共待领取池，``active`` / ``closed`` 只返回自己领取的；
+* 未读数用子查询一次算出（不是每行再查一次），避免列表 N+1。
+"""
+from __future__ import annotations
+
+from django.db.models import Count, IntegerField, Max, OuterRef, QuerySet, Subquery
+from django.db.models.functions import Coalesce
+from rest_framework import status
+
+from common.exceptions import BusinessError
+
+from .models import Conversation, ConversationRead, Message
+
+QUEUE_STATUSES = (
+    Conversation.Status.WAITING,
+    Conversation.Status.ACTIVE,
+    Conversation.Status.CLOSED,
+)
+
+
+def _unread_subquery(user):
+    """本人在该会话里「他人发送且超过游标」的消息数。"""
+    cursor = ConversationRead.objects.filter(
+        conversation=OuterRef("pk"), user=user
+    ).values("last_read_message_id")[:1]
+    return (
+        Message.objects.filter(conversation=OuterRef("pk"))
+        .exclude(sender=user)
+        .filter(id__gt=Subquery(cursor))
+        .order_by()
+        .values("conversation")
+        .annotate(total=Count("pk"))
+        .values("total")
+    )
+
+
+def with_counts(queryset: QuerySet, user) -> QuerySet:
+    """给会话行补 ``last_message_at`` 与 ``unread_count`` 两个只读字段。"""
+    return queryset.annotate(
+        last_message_at=Max("messages__created_at"),
+        unread_count=Coalesce(
+            Subquery(_unread_subquery(user), output_field=IntegerField()), 0
+        ),
+    )
+
+
+def conversations_for_owner(user) -> QuerySet:
+    """本人发起的全部会话（含已关闭），按最近活动排序。"""
+    queryset = (
+        Conversation.objects.filter(user=user)
+        .select_related("order", "assigned_agent")
+        .order_by("-updated_at", "-id")
+    )
+    return with_counts(queryset, user)
+
+
+def queue_for_agent(agent, status_value: str = Conversation.Status.WAITING) -> QuerySet:
+    """客服工作台：待领取池 + 自己领取的会话。"""
+    if status_value not in QUEUE_STATUSES:
+        raise BusinessError(
+            "INVALID_CONVERSATION_STATUS",
+            "会话状态不合法",
+            status.HTTP_400_BAD_REQUEST,
+            fields={"status": "只能是 waiting / active / closed"},
+        )
+    queryset = Conversation.objects.filter(status=status_value)
+    if status_value != Conversation.Status.WAITING:
+        # 处理中/已关闭只给自己看，不看其他客服的会话。
+        queryset = queryset.filter(assigned_agent=agent)
+    queryset = queryset.select_related("user", "order", "assigned_agent").order_by(
+        "-updated_at", "-id"
+    )
+    return with_counts(queryset, agent)
+
+
+def open_conversation_for_order(user, order) -> Conversation | None:
+    """同一订单当前未关闭的会话（创建前置检查与前端跳转共用）。"""
+    return (
+        Conversation.objects.filter(
+            user=user,
+            order=order,
+            status__in=(Conversation.Status.WAITING, Conversation.Status.ACTIVE),
+        )
+        .order_by("id")
+        .first()
+    )
