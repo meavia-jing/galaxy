@@ -98,3 +98,28 @@ class MessagePageSerializer(serializers.Serializer):
     items = MessageSerializer(many=True)
     next_after_id = serializers.CharField()
     has_more = serializers.BooleanField()
+
+
+class ReadCursorRequestSerializer(serializers.Serializer):
+    """标记已读：只接受 ``message_id``，游标归属由登录态决定。
+
+    ``message_id`` 用 CharField 接住：类型/范围校验统一交给服务层，
+    避免序列化器与服务层各有一套 400 码（``INVALID_REQUEST`` vs
+    ``INVALID_READ_CURSOR``），前端只需认后者。
+    """
+
+    message_id = serializers.CharField(
+        required=False, allow_blank=True, default="", trim_whitespace=True
+    )
+
+
+class ReadCursorSerializer(serializers.Serializer):
+    last_read_message_id = serializers.IntegerField()
+    unread_count = serializers.IntegerField()
+    changed = serializers.BooleanField()
+
+
+class ConversationCloseResponseSerializer(ConversationSerializer):
+    """关闭结果：``changed=False`` 表示此前已关闭，不是错误。"""
+
+    changed = serializers.BooleanField()

@@ -27,6 +27,7 @@ from .models import (
     CLIENT_MESSAGE_ID_MAX_LENGTH,
     MESSAGE_BODY_MAX_LENGTH,
     Conversation,
+    ConversationRead,
     Message,
 )
 
@@ -283,3 +284,122 @@ def post_message(
             status.HTTP_409_CONFLICT,
             fields={"client_message_id": message_id},
         ) from exc
+
+
+def advance_read_cursor(
+    user, conversation_id: int, *, message_id
+) -> tuple[ConversationRead, bool]:
+    """把本人游标推进到 ``message_id``；返回 ``(游标, 是否本次前进)``。
+
+    * 消息必须属于该会话，否则 400 ``INVALID_READ_CURSOR``（不能拿别的会话的
+      ID 试探，否则可以通过响应差异推断其他会话的消息规模）；
+    * 游标只进不退：小于当前值 409 ``CURSOR_NOT_ADVANCING``；
+      等于当前值是幂等调用，返回 200 且 ``changed=False``；
+    * 管理员是只读角色，没有游标，返回 403。
+    """
+    conversation = Conversation.objects.filter(pk=conversation_id).first()
+    role = viewer_role(user, conversation) if conversation is not None else None
+    if conversation is None or role is None:
+        raise BusinessError(
+            "CONVERSATION_NOT_FOUND", "会话不存在", status.HTTP_404_NOT_FOUND
+        )
+    if role == ROLE_ADMIN:
+        raise BusinessError(
+            "FORBIDDEN", "管理员只读，没有已读游标", status.HTTP_403_FORBIDDEN
+        )
+
+    try:
+        target_id = int(message_id)
+    except (TypeError, ValueError):
+        raise BusinessError(
+            "INVALID_READ_CURSOR",
+            "message_id 必须是正整数",
+            status.HTTP_400_BAD_REQUEST,
+            fields={"message_id": "message_id 必须是正整数"},
+        )
+    if target_id <= 0:
+        raise BusinessError(
+            "INVALID_READ_CURSOR",
+            "message_id 必须是正整数",
+            status.HTTP_400_BAD_REQUEST,
+            fields={"message_id": "message_id 必须是正整数"},
+        )
+
+    if not Message.objects.filter(pk=target_id, conversation=conversation).exists():
+        # 不存在与「属于别的会话」同一响应：不泄露其他会话的消息 ID 空间。
+        raise BusinessError(
+            "INVALID_READ_CURSOR",
+            "该消息不属于此会话",
+            status.HTTP_400_BAD_REQUEST,
+            fields={"message_id": str(target_id)},
+        )
+
+    with transaction.atomic():
+        try:
+            row = ConversationRead.objects.select_for_update().get(
+                conversation=conversation, user=user
+            )
+        except ConversationRead.DoesNotExist:
+            try:
+                return (
+                    ConversationRead.objects.create(
+                        conversation=conversation,
+                        user=user,
+                        last_read_message_id=target_id,
+                    ),
+                    True,
+                )
+            except IntegrityError:
+                # 并发首次标记：另一个请求已建行，回读后按普通路径比较。
+                row = ConversationRead.objects.select_for_update().get(
+                    conversation=conversation, user=user
+                )
+
+        if target_id < row.last_read_message_id:
+            raise BusinessError(
+                "CURSOR_NOT_ADVANCING",
+                "已读位置不能后退",
+                status.HTTP_409_CONFLICT,
+                fields={"last_read_message_id": row.last_read_message_id},
+            )
+        if target_id == row.last_read_message_id:
+            return row, False
+        row.last_read_message_id = target_id
+        row.save(update_fields=["last_read_message_id", "updated_at"])
+        return row, True
+
+
+def close_conversation(user, conversation_id: int) -> tuple[Conversation, bool]:
+    """关闭会话；返回 ``(会话, 是否本次关闭)``。
+
+    发起人与已领取客服都能关闭（用户不想再聊、客服处理完都能收尾）；
+    重复关闭是幂等调用，返回 200 且 ``changed=False``，不刷新 ``closed_at``，
+    否则「关闭时间」会被双击改掉。管理员只读，返回 403。
+    """
+    conversation = Conversation.objects.filter(pk=conversation_id).first()
+    role = viewer_role(user, conversation) if conversation is not None else None
+    if conversation is None or role is None:
+        raise BusinessError(
+            "CONVERSATION_NOT_FOUND", "会话不存在", status.HTTP_404_NOT_FOUND
+        )
+    if role == ROLE_ADMIN:
+        raise BusinessError(
+            "FORBIDDEN", "管理员只读，不能关闭会话", status.HTTP_403_FORBIDDEN
+        )
+
+    now = timezone.now()
+    updated = Conversation.objects.filter(
+        pk=conversation.pk,
+        status__in=(Conversation.Status.WAITING, Conversation.Status.ACTIVE),
+    ).update(
+        status=Conversation.Status.CLOSED,
+        closed_at=now,
+        closed_by=user,
+        updated_at=now,
+    )
+    row = (
+        Conversation.objects.select_related("user", "order", "assigned_agent")
+        .filter(pk=conversation.pk)
+        .first()
+    )
+    return row or conversation, updated == 1

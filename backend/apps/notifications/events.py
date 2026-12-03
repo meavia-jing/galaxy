@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from apps.coupons.models import CouponEvent
 from apps.orders.models import OrderEvent
+from apps.support.models import Message
 
 from .models import Notification, NotificationOutbox
 
@@ -35,6 +36,11 @@ def order_event_key(order_no: str, event_type: str) -> str:
 
 def coupon_event_key(coupon_no: str, event_type: str = CouponEvent.Type.CLAIMED) -> str:
     return f"coupon:{coupon_no}:{event_type}"
+
+
+def conversation_event_key(conversation_id: int, message_id: int) -> str:
+    """一条客服回复一个键：重放同一条消息永远只有一条通知。"""
+    return f"conversation:{conversation_id}:message:{message_id}"
 
 
 def order_notification(event: OrderEvent) -> dict:
@@ -74,6 +80,27 @@ def coupon_notification(event: CouponEvent) -> dict:
     }
 
 
+def conversation_notification(message: Message) -> dict:
+    """把一条客服回复翻译成通知：只提示「有一条新回复」，不放消息全文。
+
+    正文里刻意不出现聊天内容：通知列表可能被旁人看到，且消息本身可以很长；
+    用户点进去再看全文，跳转固定到该会话。
+    """
+    conversation = message.conversation
+    return {
+        "user": conversation.user,
+        "event_key": conversation_event_key(conversation.pk, message.pk),
+        "category": Notification.Category.SUPPORT,
+        "title": "客服回复",
+        "body": (
+            f"订单 {conversation.order.order_no} 的客服会话有一条新回复，请查看。"
+        ),
+        "link": f"/conversations/{conversation.pk}",
+        "order_no": conversation.order.order_no,
+        "coupon_no": "",
+    }
+
+
 def build_notification(outbox: NotificationOutbox) -> dict:
     """按 Outbox 的来源行重新读源事件并生成通知字段。
 
@@ -99,5 +126,18 @@ def build_notification(outbox: NotificationOutbox) -> dict:
         if event is None:
             raise ValueError("源领券事件不存在")
         return coupon_notification(event)
+
+    if outbox.source_type == NotificationOutbox.Source.CONVERSATION:
+        message = (
+            Message.objects.select_related("conversation__user", "conversation__order")
+            .filter(pk=outbox.source_id)
+            .first()
+        )
+        if message is None:
+            raise ValueError("源客服消息不存在")
+        if message.sender_role != Message.SenderRole.AGENT:
+            # 入队时就只收客服消息；这里再判一次，防止人工改库后误发。
+            raise ValueError("只有客服回复才生成通知")
+        return conversation_notification(message)
 
     raise ValueError(f"未登记的投递来源：{outbox.source_type}")

@@ -27,6 +27,7 @@ class Notification(models.Model):
     class Category(models.TextChoices):
         ORDER = "order", "订单"
         COUPON = "coupon", "优惠券"
+        SUPPORT = "support", "客服"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -64,6 +65,7 @@ class NotificationOutbox(models.Model):
     class Source(models.TextChoices):
         ORDER = "order", "订单事件"
         COUPON = "coupon", "领券事件"
+        CONVERSATION = "conversation", "客服回复"
 
     class Status(models.TextChoices):
         PENDING = "pending", "待处理"
@@ -117,6 +119,9 @@ class NotificationCutoff(models.Model):
 
     order_event_max_id = models.PositiveBigIntegerField("订单事件最大 ID", default=0)
     coupon_event_max_id = models.PositiveBigIntegerField("领券事件最大 ID", default=0)
+    # I09 新增：客服回复消息的发布切点。support_message 为 I09 新表，
+    # 首次写入时该列为 0，历史消息（若有）不会被补发成通知。
+    message_max_id = models.PositiveBigIntegerField("客服消息最大 ID", default=0)
     archived_order_events = models.PositiveIntegerField("归档订单事件数", default=0)
     archived_coupon_events = models.PositiveIntegerField("归档领券事件数", default=0)
     captured_at = models.DateTimeField("切点时间", default=timezone.now)

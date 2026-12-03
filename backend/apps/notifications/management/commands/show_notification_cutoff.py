@@ -8,6 +8,7 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.coupons.models import CouponEvent
 from apps.notifications.models import NotificationCutoff
 from apps.orders.models import OrderEvent
+from apps.support.models import Message
 
 
 class Command(BaseCommand):
@@ -43,6 +44,21 @@ class Command(BaseCommand):
                 cut_coupon,
                 cutoff.archived_coupon_events,
                 coupon_total,
+            )
+        )
+
+        # 客服回复：只有 agent 发的消息会生成通知，统计口径与消费者一致。
+        message_total = Message.objects.filter(
+            sender_role=Message.SenderRole.AGENT
+        ).count()
+        cut_message = Message.objects.filter(
+            sender_role=Message.SenderRole.AGENT, id__lte=cutoff.message_max_id
+        ).count()
+        self.stdout.write(
+            "客服回复：切点最大 ID={0}，切点内客服消息 {1} 条，当前共 {2} 条".format(
+                cutoff.message_max_id,
+                cut_message,
+                message_total,
             )
         )
 

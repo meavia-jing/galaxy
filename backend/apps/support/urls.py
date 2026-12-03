@@ -2,9 +2,11 @@
 from django.urls import path
 
 from .views import (
+    ConversationCloseView,
     ConversationDetailView,
     ConversationListCreateView,
     ConversationMessagesView,
+    ConversationReadView,
     SupportConversationClaimView,
     SupportConversationListView,
 )
@@ -24,6 +26,16 @@ urlpatterns = [
         "conversations/<int:pk>/messages/",
         ConversationMessagesView.as_view(),
         name="conversation-messages",
+    ),
+    path(
+        "conversations/<int:pk>/read/",
+        ConversationReadView.as_view(),
+        name="conversation-read",
+    ),
+    path(
+        "conversations/<int:pk>/close/",
+        ConversationCloseView.as_view(),
+        name="conversation-close",
     ),
     path(
         "support/conversations/",

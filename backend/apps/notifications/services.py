@@ -29,9 +29,15 @@ from rest_framework import status
 
 from apps.coupons.models import CouponEvent
 from apps.orders.models import OrderEvent
+from apps.support.models import Message
 from common.exceptions import BusinessError
 
-from .events import build_notification, coupon_event_key, order_event_key
+from .events import (
+    build_notification,
+    conversation_event_key,
+    coupon_event_key,
+    order_event_key,
+)
 from .models import Notification, NotificationCutoff, NotificationOutbox
 
 BASE_BACKOFF_SECONDS = 30
@@ -76,8 +82,11 @@ def _enqueue(spec: dict, now) -> bool:
         return False
 
 
-def _pending_events(model, cutoff_id: int, source_type: str, batch_size: int):
+def _pending_events(model, cutoff_id: int, source_type: str, batch_size: int, *, only=None):
     """切点之后、且还没有投递任务的源事件（升序取一批）。
+
+    ``only`` 是额外的过滤条件（客服回复只取 ``sender_role=agent`` 的消息）。
+    把过滤放在这里而不是取完再筛，批次上限才不会被「不该通知的源事件」吃掉。
 
     用 ``NOT EXISTS`` 而不是「扫描游标」有两个原因：
 
@@ -93,9 +102,11 @@ def _pending_events(model, cutoff_id: int, source_type: str, batch_size: int):
     existing = NotificationOutbox.objects.filter(
         source_type=source_type, source_id=OuterRef("pk")
     )
+    queryset = model.objects.filter(id__gt=cutoff_id)
+    if only is not None:
+        queryset = queryset.filter(**only)
     return list(
-        model.objects.filter(id__gt=cutoff_id)
-        .annotate(_queued=Exists(existing))
+        queryset.annotate(_queued=Exists(existing))
         .filter(_queued=False)
         .order_by("id")[:batch_size]
     )
@@ -133,6 +144,26 @@ def enqueue_new_events(*, now=None, batch_size: int = 100) -> dict:
         }
         stats["enqueued"] += int(_enqueue(spec, now))
 
+    # 客服回复：只把 agent 发的消息入队，用户自己发的消息不产生通知。
+    messages = _pending_events(
+        Message,
+        cutoff.message_max_id,
+        NotificationOutbox.Source.CONVERSATION,
+        batch_size,
+        only={"sender_role": Message.SenderRole.AGENT},
+    )
+    for message in messages:
+        stats["scanned"] += 1
+        spec = {
+            "source_type": NotificationOutbox.Source.CONVERSATION,
+            "source_id": message.pk,
+            "event_key": conversation_event_key(
+                message.conversation_id, message.pk
+            ),
+            "user_id": message.conversation.user_id,
+        }
+        stats["enqueued"] += int(_enqueue(spec, now))
+
     return stats
 
 
@@ -149,13 +180,41 @@ def enqueue_replay(
 
     这是部署演示用的显式动作：必须带区间与 ``--confirm``，不存在「重放全部历史」的入口。
     """
-    if source not in (NotificationOutbox.Source.ORDER, NotificationOutbox.Source.COUPON):
+    if source not in (
+        NotificationOutbox.Source.ORDER,
+        NotificationOutbox.Source.COUPON,
+        NotificationOutbox.Source.CONVERSATION,
+    ):
         raise ValueError(f"未知的事件来源：{source}")
     if from_id < 1 or to_id < from_id:
         raise ValueError("重放区间必须满足 1 <= from_id <= to_id")
 
     now = now or timezone.now()
     stats = {"scanned": 0, "enqueued": 0}
+
+    if source == NotificationOutbox.Source.CONVERSATION:
+        # 重放同样只收客服回复：用户自己的消息永远不产生通知。
+        messages = list(
+            Message.objects.filter(
+                id__range=(from_id, to_id),
+                sender_role=Message.SenderRole.AGENT,
+            )
+            .select_related("conversation")
+            .order_by("id")[:batch_size]
+        )
+        for message in messages:
+            stats["scanned"] += 1
+            spec = {
+                "source_type": NotificationOutbox.Source.CONVERSATION,
+                "source_id": message.pk,
+                "event_key": conversation_event_key(
+                    message.conversation_id, message.pk
+                ),
+                "user_id": message.conversation.user_id,
+                "is_replay": True,
+            }
+            stats["enqueued"] += int(_enqueue(spec, now))
+        return stats
 
     if source == NotificationOutbox.Source.ORDER:
         events = list(

@@ -174,3 +174,22 @@ def messages_after(conversation, *, after_id: int = 0, limit: int = MESSAGE_PAGE
     )
     has_more = len(rows) > limit
     return rows[:limit], has_more
+
+
+def unread_count_for(conversation_id: int, user) -> int:
+    """单条会话的未读数（与列表口径一致：他人发送且 id 超过本人游标）。"""
+    cursor = Coalesce(
+        Subquery(
+            ConversationRead.objects.filter(
+                conversation_id=conversation_id, user=user
+            ).values("last_read_message_id")[:1],
+            output_field=IntegerField(),
+        ),
+        Value(0),
+    )
+    return (
+        Message.objects.filter(conversation_id=conversation_id)
+        .exclude(sender=user)
+        .filter(id__gt=cursor)
+        .count()
+    )

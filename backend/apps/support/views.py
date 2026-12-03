@@ -23,6 +23,7 @@ from .permissions import IsAgent
 from .presenters import conversation_payload, message_payload
 from .serializers import (
     ConversationClaimResponseSerializer,
+    ConversationCloseResponseSerializer,
     ConversationCreateRequestSerializer,
     ConversationSerializer,
     MessageCreateRequestSerializer,
@@ -30,8 +31,17 @@ from .serializers import (
     MessageSendResponseSerializer,
     MessageSerializer,
     PaginatedConversationSerializer,
+    ReadCursorRequestSerializer,
+    ReadCursorSerializer,
 )
-from .services import claim_conversation, conversation_for_read, create_conversation, post_message
+from .services import (
+    advance_read_cursor,
+    claim_conversation,
+    close_conversation,
+    conversation_for_read,
+    create_conversation,
+    post_message,
+)
 
 
 class ConversationListCreateView(APIView):
@@ -257,3 +267,59 @@ class ConversationMessagesView(APIView):
             MessageSendResponseSerializer(data).data,
             status=201 if created else 200,
         )
+
+
+class ConversationReadView(APIView):
+    """POST /conversations/<id>/read/ — 推进本人已读游标（只进不退）。"""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="conversation_read",
+        request=ReadCursorRequestSerializer,
+        responses={200: ReadCursorSerializer},
+        summary="标记会话已读到某条消息",
+        description=(
+            "会话成员各自一条游标，只前进不后退。"
+            "message_id 不属于该会话或不是正整数返回 400 INVALID_READ_CURSOR；"
+            "小于当前游标返回 409 CURSOR_NOT_ADVANCING（等于当前值是幂等 200，"
+            "changed=false）；管理员只读、没有游标，返回 403 FORBIDDEN。"
+            "响应带回推进后的 unread_count，前端可直接刷新未读徽标。"
+        ),
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        payload = ReadCursorRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        read, changed = advance_read_cursor(
+            request.user, pk, message_id=payload.validated_data.get("message_id")
+        )
+        data = {
+            "last_read_message_id": read.last_read_message_id,
+            "unread_count": selectors.unread_count_for(read.conversation_id, request.user),
+            "changed": changed,
+        }
+        return Response(ReadCursorSerializer(data).data)
+
+
+class ConversationCloseView(APIView):
+    """POST /conversations/<id>/close/ — 关闭会话（成员均可）。"""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        operation_id="conversation_close",
+        request=None,
+        responses={200: ConversationCloseResponseSerializer},
+        summary="关闭客服会话",
+        description=(
+            "发起人与已领取客服都能关闭；关闭后为终态，再发消息返回 409 "
+            "CONVERSATION_CLOSED。重复关闭返回 200 且 changed=false，"
+            "不刷新 closed_at。管理员只读返回 403；非成员 404。"
+        ),
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        conversation, changed = close_conversation(request.user, pk)
+        role = "user" if conversation.user_id == request.user.pk else "agent"
+        data = conversation_payload(conversation, viewer_role=role)
+        data["changed"] = changed
+        return Response(ConversationCloseResponseSerializer(data).data)

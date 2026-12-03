@@ -18,7 +18,11 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.notifications.models import NotificationOutbox
 from apps.notifications.services import enqueue_replay
 
-SOURCES = (NotificationOutbox.Source.ORDER, NotificationOutbox.Source.COUPON)
+SOURCES = (
+    NotificationOutbox.Source.ORDER,
+    NotificationOutbox.Source.COUPON,
+    NotificationOutbox.Source.CONVERSATION,
+)
 
 
 class Command(BaseCommand):
@@ -29,7 +33,7 @@ class Command(BaseCommand):
             "--source",
             required=True,
             choices=SOURCES,
-            help="order=订单事件，coupon=领券事件",
+            help="order=订单事件，coupon=领券事件，conversation=客服回复（仅 agent 消息）",
         )
         parser.add_argument("--from-id", type=int, required=True, help="起始事件 ID（含）")
         parser.add_argument("--to-id", type=int, required=True, help="结束事件 ID（含）")
@@ -65,9 +69,18 @@ class Command(BaseCommand):
         """统计区间事件数与「尚未入队」的数量，绝不写库。"""
         from apps.coupons.models import CouponEvent
         from apps.orders.models import OrderEvent
+        from apps.support.models import Message
 
-        model = OrderEvent if source == NotificationOutbox.Source.ORDER else CouponEvent
+        if source == NotificationOutbox.Source.ORDER:
+            model = OrderEvent
+        elif source == NotificationOutbox.Source.COUPON:
+            model = CouponEvent
+        else:
+            model = Message
         events = model.objects.filter(id__range=(from_id, to_id))
+        if source == NotificationOutbox.Source.CONVERSATION:
+            # 与真跑口径一致：只统计会被通知的客服回复。
+            events = events.filter(sender_role=Message.SenderRole.AGENT)
         existing = set(
             NotificationOutbox.objects.filter(
                 source_type=source, source_id__range=(from_id, to_id)
