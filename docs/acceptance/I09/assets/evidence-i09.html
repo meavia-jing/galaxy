@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I09 判定证据图册</title><style>
+:root { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --brand:#2f6bff;
+        --ok:#047857; --okbg:#ecfdf5; --bad:#b91c1c; --badbg:#fef2f2; --warn:#b45309; --warnbg:#fffbeb; }
+* { box-sizing: border-box; }
+body { margin:0; padding:0 0 60px; background:var(--bg); color:var(--ink);
+       font: 14px/1.65 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+header { background:#fff; border-bottom:1px solid var(--line); padding: 28px 0 20px; margin-bottom: 22px; }
+h1 { margin:0 0 6px; font-size: 24px; }
+h2 { margin: 34px 0 12px; font-size: 19px; padding-left: 10px; border-left: 4px solid var(--brand); }
+h3 { margin: 0; font-size: 16px; }
+.sub { color: var(--muted); font-size: 13px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:14px 0 22px; }
+.card__head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:10px; }
+.rid { display:inline-block; font-size:12px; font-weight:700; color:var(--brand); background:#eef2ff;
+       border-radius:6px; padding:1px 7px; margin-right:8px; vertical-align:2px; }
+.badge { font-size:12px; font-weight:700; border-radius:999px; padding:3px 11px; white-space:nowrap; }
+.badge--pass { color:var(--ok); background:var(--okbg); }
+.badge--fail { color:var(--bad); background:var(--badbg); }
+.badge--pending { color:var(--warn); background:var(--warnbg); }
+dl { margin: 8px 0 0; }
+dt { font-weight:700; font-size:12.5px; color:var(--muted); margin-top:12px; letter-spacing:.3px; }
+dd { margin:4px 0 0; }
+ol, ul { margin: 4px 0 0; padding-left: 22px; }
+li { margin: 2px 0; }
+.expect { background:#f9fafb; border-left:3px solid var(--line); padding:8px 12px; border-radius:0 8px 8px 0; }
+.actual { background:#f0f6ff; border:1px solid #dbe6ff; border-radius:10px; padding:10px 13px; font-weight:600; }
+.call { border:1px solid var(--line); border-radius:10px; margin:8px 0; overflow:hidden; }
+.call__head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:8px 12px;
+              background:#f9fafb; border-bottom:1px solid var(--line); font-size:12.5px; }
+.call__label { font-weight:700; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size:12.5px; }
+pre { margin:0; padding:10px 13px; background:#0f172a; color:#e2e8f0; overflow-x:auto;
+      font-family: Consolas, "Cascadia Mono", monospace; font-size:12px; line-height:1.5; }
+pre.light { background:#fff; color:#111827; border-top:1px solid var(--line); }
+.st { font-weight:700; padding:1px 8px; border-radius:6px; background:#e5e7eb; }
+.st--2 { background:var(--okbg); color:var(--ok); }
+.st--4 { background:var(--badbg); color:var(--bad); }
+figure { margin: 12px 0 0; }
+figure img { max-width:100%; border:1px solid var(--line); border-radius:10px; display:block; }
+figcaption { color:var(--muted); font-size:12px; margin-top:6px; }
+table.sum { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line);
+            border-radius:12px; overflow:hidden; font-size:13px; }
+table.sum th, table.sum td { padding:8px 12px; border-bottom:1px solid var(--line); text-align:left; }
+table.sum th { background:#f9fafb; font-size:12.5px; color:var(--muted); }
+table.sum tr:last-child td { border-bottom:0; }
+.tip { background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:13px; }
+a { color: var(--brand); }
+</style></head>
+<body>
+<header><div class="wrap">
+<h1>I09 客服对话 · 判定证据图册</h1>
+<p class="sub">生成时间 2026-12-03 18:26 (UTC+8)｜环境 MariaDB + DRF 进程内调用；Python 3.12.10｜临时数据前缀 <code>i09ev_</code>
+（跑完 <code>scripts/evidence_i09.py --cleanup</code> 清理）</p>
+<p class="sub">共 18 张卡：脚本实测通过 <b>36</b>、失败 <b>0</b>、
+待浏览器补测 <b>0</b>。每张卡的「判定」是空的——那是你的签字位，AI 不预填。</p>
+</div></header>
+<div class="wrap">
+<p class="tip"><b>怎么用</b>：先翻下面的总表，再逐卡看「怎么做 / 预期 / 证据原文 / 实测」。
+证据里的绿底 <code>200/201</code> 是成功响应，红底是脚本<b>故意</b>制造的拒绝（409/403/404），用来证明边界生效。
+看完把结果写进 <code>docs/acceptance/I09/签署清单.md</code> 的 18 行判定列。</p>
+<h2>总表</h2>
+<table class="sum"><thead><tr><th style="width:70px">卡号</th><th>检查项</th><th style="width:130px">脚本结论</th></tr></thead>
+<tbody><tr><td>§1-1</td><td>用户只能关联本人订单</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§1-2</td><td>两客服同时领取只有一人成功</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§1-3</td><td>非成员无法拉取或发送消息</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§1-4</td><td>管理员访问留审计</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§2-1</td><td>同 client_message_id 重发只入库一次</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§2-2</td><td>不同正文复用同 ID 返回 409</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§2-3</td><td>断网恢复可补齐消息</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§2-4</td><td>长度超过 2000 字拒绝</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§2-5</td><td>轮询不重复展示</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§3-1</td><td>游标不能后退或跨会话引用</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§3-2</td><td>关闭会话拒绝新消息</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§3-3</td><td>客服回复写事件并生成单条通知</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§3-4</td><td>普通用户不能冒充客服 sender_id</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§4-1</td><td>5 秒增量轮询，正常网络显示延迟 ≤10 秒</td><td><span class="badge badge--pass">浏览器实测通过</span></td></tr><tr><td>§4-2</td><td>页面隐藏停止轮询</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§4-3</td><td>网络错误退避不超过 30 秒</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§4-4</td><td>返回页面恢复补拉</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr><tr><td>§4-5</td><td>390 px 宽度可操作</td><td><span class="badge badge--pass">脚本实测通过</span></td></tr></tbody></table>
+<h2>T01 会话创建与订单关联</h2><article class="card" id="row-s1-1"><div class="card__head"><h3><span class="rid">§1-1</span>用户只能关联本人订单</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>选中本人订单发起会话</li><li>同一订单再发起一次（模拟双击）</li><li>把订单号换成他人的 / 不存在的（两者必须同 404 信封）</li></ol></dd><dt>预期</dt><dd class="expect">本人 201 waiting；重复 409 CONVERSATION_ALREADY_OPEN 且 fields.conversation_id 指向既有会话；他人与不存在同为 404 ORDER_NOT_FOUND，响应体完全一致</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">本人订单发起会话</span><code>POST /api/v1/conversations/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "order_no": "202612031026472CB5EA"
+}</pre><pre>response:
+{
+  "id": "113",
+  "status": "waiting",
+  "status_display": "待领取",
+  "viewer_role": "user",
+  "order": {
+    "order_no": "202612031026472CB5EA",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:47.851223Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": null,
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:48.376925Z",
+  "claimed_at": null,
+  "closed_at": null
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">同一订单再发一次</span><code>POST /api/v1/conversations/</code><span class="st st--4">409</span></div><pre class="light">request body:
+{
+  "order_no": "202612031026472CB5EA"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_ALREADY_OPEN",
+    "message": "该订单已有进行中的会话",
+    "fields": {
+      "conversation_id": "113"
+    }
+  },
+  "request_id": "d52be43c7b8e4b7cb3d9bb74bddc0d69"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">用他人订单号发起</span><code>POST /api/v1/conversations/</code><span class="st st--4">404</span></div><pre class="light">request body:
+{
+  "order_no": "2026120310264790E071"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "ORDER_NOT_FOUND",
+    "message": "订单不存在",
+    "fields": {}
+  },
+  "request_id": "4e67b63398c240df8417d62e091f95fb"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">用不存在的订单号发起</span><code>POST /api/v1/conversations/</code><span class="st st--4">404</span></div><pre class="light">request body:
+{
+  "order_no": "NOT-EXIST-000"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "ORDER_NOT_FOUND",
+    "message": "订单不存在",
+    "fields": {}
+  },
+  "request_id": "2fabaa3d1ee74aa58618ab2bfd079a08"
+}</pre></div></dd><dt>实测</dt><dd class="actual">本人 201/waiting；重复 409/CONVERSATION_ALREADY_OPEN，带回 ID 一致=True；他人 404/ORDER_NOT_FOUND；不存在 404/ORDER_NOT_FOUND；两者 error 完全一致=True</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s1-2"><div class="card__head"><h3><span class="rid">§1-2</span>两客服同时领取只有一人成功</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>两个客服账号同时点「领取」（这里用 2 个线程 + Barrier 同刻打接口）</li><li>看谁 200、谁 409</li><li>回查库内 assigned_agent 是否唯一</li></ol></dd><dt>预期</dt><dd class="expect">恰好一个 200（changed=true），另一个 409 CONVERSATION_ALREADY_CLAIMED；库里 assigned_agent 唯一且 status=active</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">客服领取</span><code>POST /api/v1/support/conversations/114/claim/</code><span class="st st--4">409</span></div><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_ALREADY_CLAIMED",
+    "message": "该会话已被其他客服领取",
+    "fields": {
+      "assigned_agent": "证据agent2"
+    }
+  },
+  "request_id": "4cc9f3ce77e94fb2a3546afa5b822d44"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">客服领取</span><code>POST /api/v1/support/conversations/114/claim/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "id": "114",
+  "status": "active",
+  "status_display": "处理中",
+  "viewer_role": "agent",
+  "order": {
+    "order_no": "2026120310264889A72E",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:48.488240Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": "证据agent2",
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:48.493762Z",
+  "claimed_at": "2026-12-03T10:26:48.507215Z",
+  "closed_at": null,
+  "changed": true
+}</pre></div></dd><dt>实测</dt><dd class="actual">200=1，409 CONVERSATION_ALREADY_CLAIMED=1；库内 status=active，assigned_agent=证据agent2</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s1-3"><div class="card__head"><h3><span class="rid">§1-3</span>非成员无法拉取或发送消息</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>用第 4 个账号（陌生人）打开他人会话详情 / 消息 / 发送</li><li>发起人与已领取客服各读一次做对照</li></ol></dd><dt>预期</dt><dd class="expect">陌生人详情、消息、发送一律 404 CONVERSATION_NOT_FOUND（与不存在同信封）；发起人与客服均 200</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">非成员读详情</span><code>GET /api/v1/conversations/114/</code><span class="st st--4">404</span></div><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_NOT_FOUND",
+    "message": "会话不存在",
+    "fields": {}
+  },
+  "request_id": "ca3d170079374259be6da56cca7bc415"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">非成员读消息</span><code>GET /api/v1/conversations/114/messages/</code><span class="st st--4">404</span></div><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_NOT_FOUND",
+    "message": "会话不存在",
+    "fields": {}
+  },
+  "request_id": "71feee9043ab4b2684d50f67db8b808c"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">非成员发消息</span><code>POST /api/v1/conversations/114/messages/</code><span class="st st--4">404</span></div><pre class="light">request body:
+{
+  "client_message_id": "x-1",
+  "body": "越权"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_NOT_FOUND",
+    "message": "会话不存在",
+    "fields": {}
+  },
+  "request_id": "ee966be277e74ed8b1fc690166c0068a"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发起人读详情</span><code>GET /api/v1/conversations/114/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "id": "114",
+  "status": "active",
+  "status_display": "处理中",
+  "viewer_role": "user",
+  "order": {
+    "order_no": "2026120310264889A72E",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:48.488240Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": "证据agent2",
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:48.493762Z",
+  "claimed_at": "2026-12-03T10:26:48.507215Z",
+  "closed_at": null
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">已领取客服读消息</span><code>GET /api/v1/conversations/114/messages/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "items": [],
+  "next_after_id": "0",
+  "has_more": false
+}</pre></div></dd><dt>实测</dt><dd class="actual">非成员 详情/消息/发送 = 404/404/404（CONVERSATION_NOT_FOUND）；发起人详情 200；客服读消息 200</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="ui/stranger-404.png" alt="§1-3 stranger-404.png" loading="lazy"><figcaption>stranger-404.png</figcaption></figure></article><article class="card" id="row-s1-4"><div class="card__head"><h3><span class="rid">§1-4</span>管理员访问留审计</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>用 admin 打开他人会话详情与消息列表</li><li>尝试发一条消息</li><li>查 AuditLog 的 conversation.admin_view</li></ol></dd><dt>预期</dt><dd class="expect">读 200、发送 403；每次读取写审计，changes 只有状态与订单号，不含消息正文</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">管理员读详情</span><code>GET /api/v1/conversations/114/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "id": "114",
+  "status": "active",
+  "status_display": "处理中",
+  "viewer_role": "admin",
+  "order": {
+    "order_no": "2026120310264889A72E",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:48.488240Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": "证据agent2",
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:48.493762Z",
+  "claimed_at": "2026-12-03T10:26:48.507215Z",
+  "closed_at": null
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">管理员读消息</span><code>GET /api/v1/conversations/114/messages/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "items": [],
+  "next_after_id": "0",
+  "has_more": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">管理员尝试发消息</span><code>POST /api/v1/conversations/114/messages/</code><span class="st st--4">403</span></div><pre class="light">request body:
+{
+  "client_message_id": "x-2",
+  "body": "管理员不该能发"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "管理员只读，不能发送消息",
+    "fields": {}
+  },
+  "request_id": "c2bf9493db574701be1c6cc5cc76dcf6"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">AuditLog 记录</span></div><pre>[
+  {
+    "action": "conversation.admin_view",
+    "resource_type": "conversation",
+    "resource_id": "114",
+    "changes": {
+      "status": "active",
+      "order_no": "2026120310264889A72E"
+    }
+  },
+  {
+    "action": "conversation.admin_view",
+    "resource_type": "conversation",
+    "resource_id": "114",
+    "changes": {
+      "status": "active",
+      "order_no": "2026120310264889A72E"
+    }
+  }
+]</pre></div></dd><dt>实测</dt><dd class="actual">管理员 详情/消息/发送 = 200/200/403；审计 2 条，changes 含正文=False</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="ui/admin-readonly.png" alt="§1-4 admin-readonly.png" loading="lazy"><figcaption>admin-readonly.png</figcaption></figure></article><h2>T02 消息持久化与去重</h2><article class="card" id="row-s2-1"><div class="card__head"><h3><span class="rid">§2-1</span>同 client_message_id 重发只入库一次</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>同一账号用同一个 client_message_id 与同一正文发两次（连点 / 断网重试）</li><li>对比两次返回的 id 与 deduplicated</li><li>数库内该会话消息行数</li></ol></dd><dt>预期</dt><dd class="expect">第一次 201 deduplicated=false；第二次 200 deduplicated=true 且 id 相同；库里只有 1 行</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=dup-1）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "client_message_id": "dup-1",
+  "body": "请问什么时候发货？"
+}</pre><pre>response:
+{
+  "id": "191",
+  "conversation_id": "115",
+  "sender_role": "user",
+  "sender_display": "证据owner",
+  "body": "请问什么时候发货？",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:48.754866Z",
+  "deduplicated": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=dup-1）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">request body:
+{
+  "client_message_id": "dup-1",
+  "body": "请问什么时候发货？"
+}</pre><pre>response:
+{
+  "id": "191",
+  "conversation_id": "115",
+  "sender_role": "user",
+  "sender_display": "证据owner",
+  "body": "请问什么时候发货？",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:48.754866Z",
+  "deduplicated": true
+}</pre></div></dd><dt>实测</dt><dd class="actual">首发 201/dedup=False；重发 200/dedup=True/同 id=True；库内 1 行</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s2-2"><div class="card__head"><h3><span class="rid">§2-2</span>不同正文复用同 ID 返回 409</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>同一个 client_message_id 换成另一段正文再发</li></ol></dd><dt>预期</dt><dd class="expect">409 CLIENT_MESSAGE_ID_CONFLICT，fields.client_message_id 出现；原消息不被覆盖，库里仍是 1 行</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=dup-1）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--4">409</span></div><pre class="light">request body:
+{
+  "client_message_id": "dup-1",
+  "body": "换了个内容"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CLIENT_MESSAGE_ID_CONFLICT",
+    "message": "同一客户端消息 ID 已用于另一条不同内容的消息",
+    "fields": {
+      "client_message_id": "dup-1"
+    }
+  },
+  "request_id": "4c39ff9818bf403f9c9f4a16a6541ee9"
+}</pre></div></dd><dt>实测</dt><dd class="actual">409/CLIENT_MESSAGE_ID_CONFLICT；fields.client_message_id=有；库内仍 1 行</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s2-3"><div class="card__head"><h3><span class="rid">§2-3</span>断网恢复可补齐消息</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>客服连发 5 条</li><li>按 after_id + limit 分批拉取，模拟断网期间积压的补齐</li></ol></dd><dt>预期</dt><dd class="expect">按 id 升序、无空洞、无重复；有积压时 has_more=true，补完变 false</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">首屏 limit=2</span><code>GET /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">query: {"limit": 2}</pre><pre>response:
+{
+  "items": [
+    {
+      "id": "191",
+      "conversation_id": "115",
+      "sender_role": "user",
+      "sender_display": "证据owner",
+      "body": "请问什么时候发货？",
+      "is_mine": true,
+      "created_at": "2026-12-03T10:26:48.754866Z"
+    },
+    {
+      "id": "192",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 1 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.817264Z"
+    }
+  ],
+  "next_after_id": "192",
+  "has_more": true
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">次屏 after_id=首屏末条</span><code>GET /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">query: {"after_id": "192", "limit": 2}</pre><pre>response:
+{
+  "items": [
+    {
+      "id": "193",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 2 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.839145Z"
+    },
+    {
+      "id": "194",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 3 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.855330Z"
+    }
+  ],
+  "next_after_id": "194",
+  "has_more": true
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">末屏 after_id=次屏末条</span><code>GET /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">query: {"after_id": "194"}</pre><pre>response:
+{
+  "items": [
+    {
+      "id": "195",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 4 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.873914Z"
+    },
+    {
+      "id": "196",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 5 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.878273Z"
+    }
+  ],
+  "next_after_id": "196",
+  "has_more": false
+}</pre></div></dd><dt>实测</dt><dd class="actual">首屏 ids=[191, 192] has_more=True；次屏 ids=[193, 194]；末屏 has_more=False</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s2-4"><div class="card__head"><h3><span class="rid">§2-4</span>长度超过 2000 字拒绝</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>发恰好 2000 字（应成功）</li><li>发 2001 字、纯空白、缺 client_message_id（都应 400 并指明字段）</li></ol></dd><dt>预期</dt><dd class="expect">2000 字 201；2001 字与纯空白 400 INVALID_MESSAGE_BODY 且 fields.body；缺 ID 400 CLIENT_MESSAGE_ID_REQUIRED</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=len-2000）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "client_message_id": "len-2000",
+  "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+}</pre><pre>response:
+{
+  "id": "197",
+  "conversation_id": "115",
+  "sender_role": "user",
+  "sender_display": "证据owner",
+  "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:48.977895Z",
+  "deduplicated": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=len-2001）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--4">400</span></div><pre class="light">request body:
+{
+  "client_message_id": "len-2001",
+  "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "INVALID_MESSAGE_BODY",
+    "message": "消息最多 2000 字",
+    "fields": {
+      "body": "消息最多 2000 字"
+    }
+  },
+  "request_id": "124b633e03a547cc879176d0f2c06030"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=len-0）</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--4">400</span></div><pre class="light">request body:
+{
+  "client_message_id": "len-0",
+  "body": "   "
+}</pre><pre>response:
+{
+  "error": {
+    "code": "INVALID_MESSAGE_BODY",
+    "message": "消息内容不能为空",
+    "fields": {
+      "body": "消息内容不能为空"
+    }
+  },
+  "request_id": "22a2b19faafa49aababd3fa1efaeae7e"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">缺 client_message_id</span><code>POST /api/v1/conversations/115/messages/</code><span class="st st--4">400</span></div><pre class="light">request body:
+{
+  "body": "没有客户端 ID"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CLIENT_MESSAGE_ID_REQUIRED",
+    "message": "缺少客户端消息 ID",
+    "fields": {
+      "client_message_id": "缺少客户端消息 ID"
+    }
+  },
+  "request_id": "9bd4d49bef004fa2844051e60cc45636"
+}</pre></div></dd><dt>实测</dt><dd class="actual">2000 字 201；2001 字 400/INVALID_MESSAGE_BODY；纯空白 400/INVALID_MESSAGE_BODY；缺 ID 400/CLIENT_MESSAGE_ID_REQUIRED</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s2-5"><div class="card__head"><h3><span class="rid">§2-5</span>轮询不重复展示</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>对同一段消息反复拉取</li><li>对比 id 序列是否稳定、是否重复</li><li>查列表未读数是否只算对方消息</li></ol></dd><dt>预期</dt><dd class="expect">两次返回同一批 id（稳定顺序、无重复）；unread_count 只统计他人消息（本人发的 4 条不计，客服 5 条）</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">首屏 limit=2</span><code>GET /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">query: {"limit": 2}</pre><pre>response:
+{
+  "items": [
+    {
+      "id": "191",
+      "conversation_id": "115",
+      "sender_role": "user",
+      "sender_display": "证据owner",
+      "body": "请问什么时候发货？",
+      "is_mine": true,
+      "created_at": "2026-12-03T10:26:48.754866Z"
+    },
+    {
+      "id": "192",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 1 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.817264Z"
+    }
+  ],
+  "next_after_id": "192",
+  "has_more": true
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">同一段再拉一次（模拟轮询重复）</span><code>GET /api/v1/conversations/115/messages/</code><span class="st st--2">200</span></div><pre class="light">query: {"after_id": 0, "limit": 100}</pre><pre>response:
+{
+  "items": [
+    {
+      "id": "191",
+      "conversation_id": "115",
+      "sender_role": "user",
+      "sender_display": "证据owner",
+      "body": "请问什么时候发货？",
+      "is_mine": true,
+      "created_at": "2026-12-03T10:26:48.754866Z"
+    },
+    {
+      "id": "192",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 1 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.817264Z"
+    },
+    {
+      "id": "193",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 2 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.839145Z"
+    },
+    {
+      "id": "194",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 3 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.855330Z"
+    },
+    {
+      "id": "195",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 4 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.873914Z"
+    },
+    {
+      "id": "196",
+      "conversation_id": "115",
+      "sender_role": "agent",
+      "sender_display": "证据agent1",
+      "body": "客服第 5 条",
+      "is_mine": false,
+      "created_at": "2026-12-03T10:26:48.878273Z"
+    },
+    {
+      "id": "197",
+      "conversation_id": "115",
+      "sender_role": "user",
+      "sender_display": "证据owner",
+      "body": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+      "is_mine": true,
+      "created_at": "2026-12-03T10:26:48.977895Z"
+    }
+  ],
+  "next_after_id": "197",
+  "has_more": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">会话列表（看未读）</span><code>GET /api/v1/conversations/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "items": [
+    {
+      "id": "115",
+      "status": "active",
+      "status_display": "处理中",
+      "viewer_role": "user",
+      "order": {
+        "order_no": "202612031026483E4A7A",
+        "status": "pending_payment",
+        "status_display": "待支付",
+        "created_at": "2026-12-03T10:26:48.697677Z",
+        "payable_amount": "19.90"
+      },
+      "assigned_agent": "证据agent1",
+      "unread_count": 5,
+      "last_message_at": "2026-12-03T10:26:48.977895Z",
+      "created_at": "2026-12-03T10:26:48.702638Z",
+      "claimed_at": "2026-12-03T10:26:48.706719Z",
+      "closed_at": null
+    },
+    {
+      "id": "114",
+      "status": "active",
+      "status_display": "处理中",
+      "viewer_role": "user",
+      "order": {
+        "order_no": "2026120310264889A72E",
+        "status": "pending_payment",
+        "status_display": "待支付",
+        "created_at": "2026-12-03T10:26:48.488240Z",
+        "payable_amount": "19.90"
+      },
+      "assigned_agent": "证据agent2",
+      "unread_count": 0,
+      "last_message_at": null,
+      "created_at": "2026-12-03T10:26:48.493762Z",
+      "claimed_at": "2026-12-03T10:26:48.507215Z",
+      "closed_at": null
+    },
+    {
+      "id": "113",
+      "status": "waiting",
+      "status_display": "待领取",
+      "viewer_role": "user",
+      "order": {
+        "order_no": "202612031026472CB5EA",
+        "status": "pending_payment",
+        "status_display": "待支付",
+        "created_at": "2026-12-03T10:26:47.851223Z",
+        "payable_amount": "19.90"
+      },
+      "assigned_agent": null,
+      "unread_count": 0,
+      "last_message_at": null,
+      "created_at": "2026-12-03T10:26:48.376925Z",
+      "claimed_at": null,
+      "closed_at": null
+    }
+  ],
+  "page": 1,
+  "page_size": 20,
+  "total": 3
+}</pre></div></dd><dt>实测</dt><dd class="actual">全量拉取 7 条，无重复=True；未读 unread_count=5（应为 5）</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><h2>T03 已读游标、关闭会话与回复通知</h2><article class="card" id="row-s3-1"><div class="card__head"><h3><span class="rid">§3-1</span>游标不能后退或跨会话引用</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>客服发两条 → 用户标记读到第二条</li><li>再标一次同一条（幂等）</li><li>标更小的一条（应 409）</li><li>用另一个会话的消息 ID + 非数字（都应 400）</li></ol></dd><dt>预期</dt><dd class="expect">前进 200 unread=0；重复 changed=false；后退 409 CURSOR_NOT_ADVANCING；跨会话与非数字 400 INVALID_READ_CURSOR</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">标记已读到第二条</span><code>POST /api/v1/conversations/116/read/</code><span class="st st--2">200</span></div><pre class="light">request body:
+{
+  "message_id": "199"
+}</pre><pre>response:
+{
+  "last_read_message_id": 199,
+  "unread_count": 0,
+  "changed": true
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">重复标记同一条</span><code>POST /api/v1/conversations/116/read/</code><span class="st st--2">200</span></div><pre class="light">request body:
+{
+  "message_id": "199"
+}</pre><pre>response:
+{
+  "last_read_message_id": 199,
+  "unread_count": 0,
+  "changed": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">把游标往回调</span><code>POST /api/v1/conversations/116/read/</code><span class="st st--4">409</span></div><pre class="light">request body:
+{
+  "message_id": "198"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CURSOR_NOT_ADVANCING",
+    "message": "已读位置不能后退",
+    "fields": {
+      "last_read_message_id": 199
+    }
+  },
+  "request_id": "9624d41f03ca4032912b9002b9d30c29"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">用别的会话的消息 ID 标记</span><code>POST /api/v1/conversations/116/read/</code><span class="st st--4">400</span></div><pre class="light">request body:
+{
+  "message_id": "200"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "INVALID_READ_CURSOR",
+    "message": "该消息不属于此会话",
+    "fields": {
+      "message_id": "200"
+    }
+  },
+  "request_id": "3c9a5a0e10294a1ba0fced8b2328265b"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">传非数字 message_id</span><code>POST /api/v1/conversations/116/read/</code><span class="st st--4">400</span></div><pre class="light">request body:
+{
+  "message_id": "abc"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "INVALID_READ_CURSOR",
+    "message": "message_id 必须是正整数",
+    "fields": {
+      "message_id": "message_id 必须是正整数"
+    }
+  },
+  "request_id": "535d7a69b7a14229a46a4596041fac0f"
+}</pre></div></dd><dt>实测</dt><dd class="actual">前进 200/changed=True/unread=0；重复 200/changed=False；后退 409/CURSOR_NOT_ADVANCING；跨会话 400/INVALID_READ_CURSOR；非数字 400/INVALID_READ_CURSOR</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s3-2"><div class="card__head"><h3><span class="rid">§3-2</span>关闭会话拒绝新消息</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>用户点「结束会话」→ 再点一次 → 尝试发消息</li><li>对同一订单重新发起一条新会话</li></ol></dd><dt>预期</dt><dd class="expect">首次 200 closed；重复 200 changed=false 且 closed_at 不变；关闭后发送 409 CONVERSATION_CLOSED；同订单可新建会话</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">关闭会话</span><code>POST /api/v1/conversations/116/close/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "id": "116",
+  "status": "closed",
+  "status_display": "已关闭",
+  "viewer_role": "user",
+  "order": {
+    "order_no": "2026120310264982C732",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:49.110684Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": "证据agent1",
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:49.110684Z",
+  "claimed_at": "2026-12-03T10:26:49.110684Z",
+  "closed_at": "2026-12-03T10:26:49.331296Z",
+  "changed": true
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">重复关闭</span><code>POST /api/v1/conversations/116/close/</code><span class="st st--2">200</span></div><pre>response:
+{
+  "id": "116",
+  "status": "closed",
+  "status_display": "已关闭",
+  "viewer_role": "user",
+  "order": {
+    "order_no": "2026120310264982C732",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:49.110684Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": "证据agent1",
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:49.110684Z",
+  "claimed_at": "2026-12-03T10:26:49.110684Z",
+  "closed_at": "2026-12-03T10:26:49.331296Z",
+  "changed": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=t03-closed）</span><code>POST /api/v1/conversations/116/messages/</code><span class="st st--4">409</span></div><pre class="light">request body:
+{
+  "client_message_id": "t03-closed",
+  "body": "关闭后还想发"
+}</pre><pre>response:
+{
+  "error": {
+    "code": "CONVERSATION_CLOSED",
+    "message": "会话已关闭，不能继续发送",
+    "fields": {
+      "status": "closed"
+    }
+  },
+  "request_id": "474ada1ed5044df385a2d1b14b8c4442"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">对同一订单重新发起</span><code>POST /api/v1/conversations/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "order_no": "2026120310264982C732"
+}</pre><pre>response:
+{
+  "id": "118",
+  "status": "waiting",
+  "status_display": "待领取",
+  "viewer_role": "user",
+  "order": {
+    "order_no": "2026120310264982C732",
+    "status": "pending_payment",
+    "status_display": "待支付",
+    "created_at": "2026-12-03T10:26:49.110684Z",
+    "payable_amount": "19.90"
+  },
+  "assigned_agent": null,
+  "unread_count": 0,
+  "last_message_at": null,
+  "created_at": "2026-12-03T10:26:49.393330Z",
+  "claimed_at": null,
+  "closed_at": null
+}</pre></div></dd><dt>实测</dt><dd class="actual">首次 200/changed=True；重复 200/changed=False/时间未变=True；关闭后发送 409/CONVERSATION_CLOSED；重新发起 201</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="ui/closed.png" alt="§3-2 closed.png" loading="lazy"><figcaption>closed.png</figcaption></figure></article><article class="card" id="row-s3-3"><div class="card__head"><h3><span class="rid">§3-3</span>客服回复写事件并生成单条通知</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>客服回一句（用户自己那条不该产生通知）</li><li>跑一次 consume_notifications 看站内通知</li><li>再跑一次并删 Outbox 重跑，确认仍 1 条</li></ol></dd><dt>预期</dt><dd class="expect">Outbox 恰好 1 条且 event_key 正确；通知 1 条 category=support、link=/conversations/&lt;id&gt;、正文不含聊天原文；重放仍 1 条</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=t03n-u1）</span><code>POST /api/v1/conversations/119/messages/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "client_message_id": "t03n-u1",
+  "body": "用户先说话"
+}</pre><pre>response:
+{
+  "id": "201",
+  "conversation_id": "119",
+  "sender_role": "user",
+  "sender_display": "证据owner",
+  "body": "用户先说话",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:49.461573Z",
+  "deduplicated": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">发送消息（client_message_id=t03n-a1）</span><code>POST /api/v1/conversations/119/messages/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "client_message_id": "t03n-a1",
+  "body": "客服回复：已安排出库"
+}</pre><pre>response:
+{
+  "id": "202",
+  "conversation_id": "119",
+  "sender_role": "agent",
+  "sender_display": "证据agent1",
+  "body": "客服回复：已安排出库",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:49.479678Z",
+  "deduplicated": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">Outbox（客服那条）</span></div><pre>[
+  {
+    "event_key": "conversation:119:message:202",
+    "status": "done"
+  }
+]</pre></div><div class="call"><div class="call__head"><span class="call__label">通知（首轮 vs 重放后）</span></div><pre>{
+  "first_count": 1,
+  "final_count": 1,
+  "notification": {
+    "category": "support",
+    "title": "客服回复",
+    "body": "订单 202612031026491EA7DB 的客服会话有一条新回复，请查看。",
+    "link": "/conversations/119"
+  }
+}</pre></div></dd><dt>实测</dt><dd class="actual">事件 1 条/event_key 匹配=True；通知首轮 1 条、重放后 1 条；category=support；link=/conversations/119；正文含聊天原文=False</dd><dt>备注</dt><dd>正文只放订单号与「您有一条新的客服回复」，不放聊天内容。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="ui/notifications.png" alt="§3-3 notifications.png" loading="lazy"><figcaption>notifications.png</figcaption></figure></article><article class="card" id="row-s3-4"><div class="card__head"><h3><span class="rid">§3-4</span>普通用户不能冒充客服 sender_id</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>普通用户发消息时，请求体额外塞 sender_id / sender / sender_role / role</li></ol></dd><dt>预期</dt><dd class="expect">仍 201，但 sender_role=user，库内 sender 是本人；页面按用户侧样式显示</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">普通用户在请求体里冒充客服</span><code>POST /api/v1/conversations/119/messages/</code><span class="st st--2">201</span></div><pre class="light">request body:
+{
+  "client_message_id": "spoof-1",
+  "body": "我想冒充客服",
+  "sender_id": 894,
+  "sender": 894,
+  "sender_role": "agent",
+  "role": "agent"
+}</pre><pre>response:
+{
+  "id": "203",
+  "conversation_id": "119",
+  "sender_role": "user",
+  "sender_display": "证据owner",
+  "body": "我想冒充客服",
+  "is_mine": true,
+  "created_at": "2026-12-03T10:26:49.746085Z",
+  "deduplicated": false
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">库内该消息</span></div><pre>{
+  "sender_id": 892,
+  "sender_role": "user",
+  "owner_id": 892
+}</pre></div></dd><dt>实测</dt><dd class="actual">201，响应 sender_role=user；库内 sender 是本人=True，sender_role=user</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><h2>T04 用户会话页与客服工作台</h2><article class="card" id="row-s4-1"><div class="card__head"><h3><span class="rid">§4-1</span>5 秒增量轮询，正常网络显示延迟 ≤10 秒</h3><span class="badge badge--pass">浏览器实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>用户停在会话详情页（不刷新）</li><li>客服在另一端发一条消息</li><li>量「发送完成」到「用户页出现这句话」的耗时</li></ol></dd><dt>预期</dt><dd class="expect">启动立即拉一次、之后每 5 秒按 after_id 增量；实测延迟应 ≤10 秒</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">轮询常量（源码）</span></div><pre>{
+  "line": "POLL_INTERVAL_MS = 5_000"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">单测覆盖</span></div><pre>{
+  "tests": [
+    "UNIT-FE-126 启动立即拉一次，之后每 5 秒",
+    "UNIT-FE-127 has_more 时立刻补拉"
+  ]
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">浏览器实测</span></div><pre>{
+  "message": "发送完成 → 页面出现：2114 ms（阈值 10000 ms，轮询间隔 5000 ms）"
+}</pre></div></dd><dt>实测</dt><dd class="actual">实测 2114 ms 内自动出现，全程未刷新页面，满足 ≤10 秒；截图见下（句尾即这条实测消息）。</dd><dt>备注</dt><dd>本节数字由真实 Chrome 两窗口实测写入，不是估算。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="ui/poll-timing.png" alt="§4-1 poll-timing.png" loading="lazy"><figcaption>poll-timing.png</figcaption></figure></article><article class="card" id="row-s4-2"><div class="card__head"><h3><span class="rid">§4-2</span>页面隐藏停止轮询</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>切到别的标签页或最小化 30 秒</li><li>回来观察是否立即补拉并恢复 5 秒节奏</li></ol></dd><dt>预期</dt><dd class="expect">隐藏期间不再发 messages 请求；visibilitychange 回前台立即补拉一次</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">停表分支（源码）</span></div><pre>{
+  "line": "if (isHidden())"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">监听（源码）</span></div><pre>{
+  "line": "document.addEventListener('visibilitychange', handleVisibilityChange)"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">单测覆盖</span></div><pre>{
+  "tests": [
+    "UNIT-FE-130 页面隐藏停表，回到前台立即补拉一次",
+    "UNIT-FE-131 stop 之后不再请求"
+  ]
+}</pre></div></dd><dt>实测</dt><dd class="actual">isHidden()/visibilitychange/clearTimer 均在 useMessagePolling.ts 内；单测 2 条覆盖停表与 resumе。</dd><dt>备注</dt><dd>依赖浏览器可见性状态，单元测试用可控的 visibilityState 替身覆盖；不另做截图。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s4-3"><div class="card__head"><h3><span class="rid">§4-3</span>网络错误退避不超过 30 秒</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>DevTools 切 Offline</li><li>观察请求间隔是否按 5→10→20→30 递增并封顶</li><li>恢复后是否回到 5 秒</li></ol></dd><dt>预期</dt><dd class="expect">退避 5/10/20/30 秒封顶，成功后重置为 5 秒；错误态给「重试」按钮</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">退避常量（源码）</span></div><pre>{
+  "line": "BACKOFF_STEPS_MS = [5_000, 10_000, 20_000, 30_000]"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">封顶取下标（源码）</span></div><pre>{
+  "line": "const index = Math.min(failures, BACKOFF_STEPS_MS.length) - 1"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">单测覆盖</span></div><pre>{
+  "tests": [
+    "UNIT-FE-125 退避 5→10→20→30 封顶",
+    "UNIT-FE-128 失败进错误态、成功清零",
+    "UNIT-FE-163 错误态显示重试按钮"
+  ]
+}</pre></div></dd><dt>实测</dt><dd class="actual">常量 4 档且取下标 Math.min(failures, 4) - 1 → 连续失败 ≥4 次固定 30 秒；单测覆盖序列与重置。</dd><dt>备注</dt><dd>退避是时间行为，截图无法表达；以常量 + 单测序列断言为准。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s4-4"><div class="card__head"><h3><span class="rid">§4-4</span>返回页面恢复补拉</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>隐藏期间让另一端发 2 条</li><li>切回页面，看是否立刻补到且不重复</li></ol></dd><dt>预期</dt><dd class="expect">回前台立即 tick()，按 id 合并去重，不需要手动刷新</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">回前台处理（源码）</span></div><pre>{
+  "line": "function handleVisibilityChange(): void {"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">合并函数（源码）</span></div><pre>{
+  "line": "export function mergeMessages("
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">单测覆盖</span></div><pre>{
+  "tests": [
+    "UNIT-FE-130 回到前台立即补拉",
+    "UNIT-FE-124 按 id 去重升序"
+  ]
+}</pre></div></dd><dt>实测</dt><dd class="actual">handleVisibilityChange 在 visible 分支 clearTimer() + void tick()；mergeMessages 以 id 为键去重。</dd><dt>备注</dt><dd>与单测 UNIT-FE-130/124 同一实现，无独立浏览器断言。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl></article><article class="card" id="row-s4-5"><div class="card__head"><h3><span class="rid">§4-5</span>390 px 宽度可操作</h3><span class="badge badge--pass">脚本实测通过</span></div><dl><dt>怎么做</dt><dd><ol><li>F12 设备模拟 390×844（或把窗口拖窄）</li><li>依次看会话列表、详情、客服工作台</li><li>在控制台量 scrollWidth - clientWidth</li></ol></dd><dt>预期</dt><dd class="expect">三页均无横向滚动（差值 ≤1 px）；按钮可点、长句换行不撑破</dd><dt>证据（请求 / 响应原文）</dt><dd><div class="call"><div class="call__head"><span class="call__label">真实浏览器实测</span></div><pre>{
+  "widths": "1280/1024/1000/768/390",
+  "overflow_px": 0
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">回归断言</span></div><pre>{
+  "test": "E2E-16：列表与详情在 390×844 下 scrollWidth - clientWidth ≤ 1（未修复时该断言报 38px）"
+}</pre></div><div class="call"><div class="call__head"><span class="call__label">本轮修复</span></div><pre>{
+  "detail": "ConversationCreatePanel 的 .conv-create 单列改 minmax(0, 1fr)，修掉验收期发现的 321 px 溢出"
+}</pre></div></dd><dt>实测</dt><dd class="actual">五档宽度实测溢出均为 0 px；E2E-16 断言通过；三页截图见下。</dd><dt>判定（留给你填写）</dt><dd>□ 通过　　□ 退回：______________</dd></dl><figure><img src="list-390x844.png" alt="§4-5 list-390x844.png" loading="lazy"><figcaption>list-390x844.png</figcaption></figure><figure><img src="detail-390x844.png" alt="§4-5 detail-390x844.png" loading="lazy"><figcaption>detail-390x844.png</figcaption></figure><figure><img src="workbench-390x844.png" alt="§4-5 workbench-390x844.png" loading="lazy"><figcaption>workbench-390x844.png</figcaption></figure></article>
+</div></body></html>

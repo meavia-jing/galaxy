@@ -16,6 +16,7 @@
 
 - **逐条签署清单**：[签署清单.md](签署清单.md)——§1/§2/§3/§4 分别对应 T01/T02/T03/T04，共 **18 行**；§0.5 一键复核、§0.6 肉眼三处给链接与判据。
 - **一键复核脚本**：`scripts/accept-i09.py`（**23 项**：L0 结构 5 + T01~T04 各 4/5/4/5），输出 PASS/FAIL，临时数据 `i09acc_` 前缀自清理；用法见签署清单 §0.5。
+- **判定证据图册**：[assets/evidence-i09.html](assets/evidence-i09.html)——18 张卡逐行摆出「怎么做 / 预期 / 请求响应原文 / 实测」，§4-1 的延迟由真实 Chrome 实测回填；生成脚本 `scripts/evidence_i09.py`（数据）+ `scripts/evidence_i09_ui.js`（截图），临时数据 `i09ev_` 前缀，跑完 `--cleanup` 零残留。
 - 计划侧：`docs/plans/I09.md`（开工时写死口径与闭环条件）。
 - 收尾交接：`docs/handoffs/I09.md`（本迭代收尾文档，当前「待人工验收」）。
 - 门禁快照：见各任务记录「自动化证据」与 `docs/testing/reports/` 最近一次报告。
