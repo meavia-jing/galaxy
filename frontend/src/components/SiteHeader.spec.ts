@@ -63,6 +63,7 @@ describe('SiteHeader 通知入口', () => {
 
     expect(wrapper.find('.nav__notif').exists()).toBe(false)
     expect(mocks.fetchUnreadCount).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('[UNIT-FE-105][I07-T04] 登录后显示通知入口与未读徽标，超过 99 显示 99+', async () => {
@@ -75,6 +76,7 @@ describe('SiteHeader 通知入口', () => {
     const entry = wrapper.get('.nav__notif')
     expect(entry.attributes('href')).toBe('/notifications')
     expect(wrapper.get('[data-test="notif-badge"]').text()).toBe('99+')
+    wrapper.unmount()
   })
 
   it('[UNIT-FE-106][I07-T04] 退出登录后入口消失、未读数清零', async () => {
@@ -91,5 +93,50 @@ describe('SiteHeader 通知入口', () => {
 
     expect(wrapper.find('.nav__notif').exists()).toBe(false)
     expect(useNotificationStore().unreadCount).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('[UNIT-FE-107][I07-T04] 登录后每 30s 轮询未读数，页面隐藏时跳过该轮', async () => {
+    const { wrapper } = await mountHeader()
+    vi.useFakeTimers()
+    try {
+      login()
+      // 登录后先立刻拉一次，然后才开始按周期轮询。
+      await vi.advanceTimersByTimeAsync(0)
+      expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(2)
+
+      // 标签页在后台：心跳照常触发，但不发请求。
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: () => true,
+      })
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(2)
+
+      delete (document as { hidden?: boolean }).hidden
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(3)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('[UNIT-FE-108][I07-T04] 标签页切回前台立即补拉未读数，不等下一个周期', async () => {
+    const { wrapper } = await mountHeader()
+    login()
+    await flushPromises()
+    // 登录触发的首次拉取先落定，再把计数清零，只观察 visibilitychange 这一次。
+    await flushPromises()
+    mocks.fetchUnreadCount.mockClear()
+
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+
+    expect(mocks.fetchUnreadCount).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 })

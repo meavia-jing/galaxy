@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
@@ -8,6 +8,12 @@ import { useNotificationStore } from '@/stores/notifications'
 const auth = useAuthStore()
 const notifications = useNotificationStore()
 const router = useRouter()
+
+/**
+ * 未读数轮询间隔。消费任务是服务端每分钟跑一次，30s 足够接近实时，
+ * 又不会把一个只想看看商品页的标签页变成请求发生器。
+ */
+const POLL_INTERVAL_MS = 30_000
 
 const greeting = computed(() =>
   auth.displayName ? `你好，${auth.displayName}` : '',
@@ -18,16 +24,63 @@ const badgeText = computed(() =>
   notifications.unreadCount > 99 ? '99+' : String(notifications.unreadCount),
 )
 
-// 登录态变化时刷新未读数：登录后立刻拉一次，退出时清零，
+let pollTimer: ReturnType<typeof setInterval> | null = null
+
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+/** 已登录才拉未读数；未登录时一次请求都不发。 */
+function refreshUnread(): void {
+  if (auth.isLoggedIn) void notifications.fetchUnread()
+}
+
+/**
+ * 页面在后台时跳过这一轮——看不见的徽标不值得耗电和流量；
+ * 切回前台由 `visibilitychange` 立即补拉，不用等满一个周期。
+ */
+function startPolling(): void {
+  stopPolling()
+  pollTimer = setInterval(() => {
+    if (document.hidden) return
+    refreshUnread()
+  }, POLL_INTERVAL_MS)
+}
+
+function handleVisibilityChange(): void {
+  if (!document.hidden) refreshUnread()
+}
+
+// 登录态变化：登录后立刻拉一次并开始轮询，退出时停表并清零，
 // 避免同一个浏览器里下一个账号看到上一个账号的徽标。
 watch(
   () => auth.isLoggedIn,
   (loggedIn) => {
-    if (loggedIn) void notifications.fetchUnread()
-    else notifications.reset()
+    if (loggedIn) {
+      refreshUnread()
+      startPolling()
+    } else {
+      stopPolling()
+      notifications.reset()
+    }
   },
-  { immediate: true },
 )
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  if (auth.isLoggedIn) {
+    refreshUnread()
+    startPolling()
+  }
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  stopPolling()
+})
 
 async function handleLogout() {
   await auth.logout()
