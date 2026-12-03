@@ -81,6 +81,25 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/conversations',
+      name: 'conversations',
+      component: () => import('@/views/ConversationsView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/conversations/:id',
+      name: 'conversation-detail',
+      component: () => import('@/views/ConversationDetailView.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/support/workbench',
+      name: 'support-workbench',
+      component: () => import('@/views/SupportWorkbenchView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/payments',
       name: 'payments',
       component: () => import('@/views/PaymentsView.vue'),

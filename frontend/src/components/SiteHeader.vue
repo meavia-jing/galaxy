@@ -102,6 +102,13 @@ async function handleLogout() {
         <RouterLink to="/cart">购物车</RouterLink>
         <RouterLink to="/coupons">优惠券</RouterLink>
         <RouterLink to="/orders">我的订单</RouterLink>
+        <RouterLink v-if="auth.isLoggedIn" to="/conversations">客服会话</RouterLink>
+        <RouterLink
+          v-if="auth.isLoggedIn && auth.user?.role === 'agent'"
+          to="/support/workbench"
+        >
+          客服工作台
+        </RouterLink>
         <RouterLink to="/payments">交易记录</RouterLink>
         <RouterLink v-if="auth.isLoggedIn" to="/notifications" class="nav__notif">
           通知
