@@ -1,0 +1,155 @@
+{
+  "generated_at": "2026-12-04T02:25:21.621436+00:00",
+  "started_at": "2026-12-04T02:13:18.885541+00:00",
+  "config": {
+    "base": "http://127.0.0.1:8080",
+    "vu": 100,
+    "warmup_seconds": 120,
+    "duration_seconds": 600,
+    "users": 50,
+    "weights": {
+      "read_list": 30,
+      "read_detail": 20,
+      "read_taxonomy": 10,
+      "read_orders": 10,
+      "read_cart": 5,
+      "trade": 25
+    }
+  },
+  "dataset": {
+    "products_discovered": 20,
+    "skus": 60,
+    "addresses": 50
+  },
+  "result": {
+    "window_seconds": 600.5,
+    "operations": {
+      "read_taxonomy": {
+        "count": 11974,
+        "qps": 19.9,
+        "p50_ms": 376.6,
+        "p95_ms": 507.7,
+        "p99_ms": 667.7,
+        "max_ms": 1749.9,
+        "avg_ms": 393.2,
+        "status": {
+          "200": 11974
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "read_cart": {
+        "count": 5805,
+        "qps": 9.7,
+        "p50_ms": 377.2,
+        "p95_ms": 502.8,
+        "p99_ms": 660.7,
+        "max_ms": 1739.3,
+        "avg_ms": 393.2,
+        "status": {
+          "200": 5805
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "read_list": {
+        "count": 35868,
+        "qps": 59.7,
+        "p50_ms": 390.6,
+        "p95_ms": 524.7,
+        "p99_ms": 679.1,
+        "max_ms": 1867.3,
+        "avg_ms": 407.0,
+        "status": {
+          "200": 35868
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "order_create": {
+        "count": 29722,
+        "qps": 49.5,
+        "p50_ms": 389.5,
+        "p95_ms": 529.8,
+        "p99_ms": 686.6,
+        "max_ms": 1811.0,
+        "avg_ms": 406.9,
+        "status": {
+          "201": 29722
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "read_detail": {
+        "count": 23575,
+        "qps": 39.3,
+        "p50_ms": 380.8,
+        "p95_ms": 512.2,
+        "p99_ms": 672.8,
+        "max_ms": 1767.9,
+        "avg_ms": 397.7,
+        "status": {
+          "200": 23575
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "read_orders": {
+        "count": 12049,
+        "qps": 20.1,
+        "p50_ms": 384.3,
+        "p95_ms": 515.3,
+        "p99_ms": 666.5,
+        "max_ms": 1782.3,
+        "avg_ms": 400.1,
+        "status": {
+          "200": 12049
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      },
+      "payment": {
+        "count": 29722,
+        "qps": 49.5,
+        "p50_ms": 390.4,
+        "p95_ms": 528.8,
+        "p99_ms": 684.0,
+        "max_ms": 1798.0,
+        "avg_ms": 407.8,
+        "status": {
+          "201": 29722
+        },
+        "server_errors": 0,
+        "client_errors": 0,
+        "error_samples": []
+      }
+    },
+    "totals": {
+      "requests": 148715,
+      "qps": 247.6,
+      "server_errors": 0,
+      "client_errors": 0,
+      "error_rate_pct": 0.0
+    },
+    "classes": {
+      "read": {
+        "count": 89271,
+        "p95_ms": 517.0,
+        "p99_ms": 674.1,
+        "threshold_ms": 500
+      },
+      "write": {
+        "count": 59444,
+        "p95_ms": 529.2,
+        "p99_ms": 684.9,
+        "threshold_ms": 1000
+      }
+    }
+  }
+}

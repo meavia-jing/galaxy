@@ -7,20 +7,22 @@ NAME="${1:?need release name}"
 ROOT="${HOME}/srv/shop"
 UNIT_DIR="${HOME}/.config/systemd/user"
 UNIT="${UNIT_DIR}/shop-i10.service"
+# 同步 worker：排队时延 ≈ 并发/worker 数；按 2×CPU+1 取值，可用 WORKERS 覆盖。
+WORKERS="${WORKERS:-$(( $(nproc) * 2 + 1 ))}"
 
 mkdir -p "${UNIT_DIR}"
 ln -sfn "${ROOT}/shared/${NAME}.env" "${ROOT}/shared/app.env"
 
 cat > "${UNIT}" <<UNIT
 [Unit]
-Description=Shop I10 Gunicorn (${NAME})
+Description=Shop I10 Gunicorn (${NAME}, ${WORKERS} workers)
 After=default.target
 
 [Service]
 WorkingDirectory=${ROOT}/current/backend
 EnvironmentFile=${ROOT}/shared/app.env
 ExecStart=${ROOT}/current/.venv/bin/gunicorn config.wsgi:application \\
-  --bind 127.0.0.1:8101 --workers 3 --timeout 60 \\
+  --bind 127.0.0.1:8101 --workers ${WORKERS} --timeout 60 \\
   --access-logfile ${ROOT}/logs/access.log \\
   --error-logfile ${ROOT}/logs/error.log
 Restart=always

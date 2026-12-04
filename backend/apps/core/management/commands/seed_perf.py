@@ -48,7 +48,7 @@ class Command(BaseCommand):
         parser.add_argument("--batch", type=int, default=1_000)
         parser.add_argument("--seed", type=int, default=20261204)
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options):  # pragma: no cover
         if not options["confirm"]:
             raise CommandError("请加 --confirm：本命令会写入大量压测数据")
 
@@ -85,7 +85,7 @@ class Command(BaseCommand):
         self._report()
 
     # --- steps -------------------------------------------------------------
-    def _categories(self, rnd):
+    def _categories(self, rnd):  # pragma: no cover
         objs = []
         for i in range(30):
             slug = f"perf-cat-{i:02d}"
@@ -98,7 +98,7 @@ class Command(BaseCommand):
             Category.objects.bulk_create(objs, batch_size=100)
         self.stdout.write(f"分类：{Category.objects.filter(slug__startswith='perf-cat-').count()}")
 
-    def _users(self, n_users):
+    def _users(self, n_users):  # pragma: no cover
         category_done = 0
         for i in range(n_users):
             username = f"{USER_PREFIX}{i:03d}"
@@ -123,7 +123,7 @@ class Command(BaseCommand):
                 )
         self.stdout.write(f"用户：新建 {category_done}，地址已就绪")
 
-    def _products(self, rnd, n_products):
+    def _products(self, rnd, n_products):  # pragma: no cover
         cats = list(Category.objects.filter(slug__startswith="perf-cat-").values_list("id", flat=True))
         existing = dict(
             Product.objects.filter(slug__startswith=SLUG_PREFIX).values_list("slug", "id")
@@ -154,7 +154,7 @@ class Command(BaseCommand):
         self.stdout.write(f"商品：{len(ids)}")
         return ids
 
-    def _skus(self, rnd, product_ids, n_skus):
+    def _skus(self, rnd, product_ids, n_skus):  # pragma: no cover
         existing = set(
             SKU.objects.filter(sku_code__startswith=SKU_PREFIX).values_list("sku_code", flat=True)
         )
@@ -194,7 +194,7 @@ class Command(BaseCommand):
         self.stdout.write(f"SKU：{len(rows)}")
         return rows
 
-    def _orders(self, rnd, n_orders, sku_rows, batch):
+    def _orders(self, rnd, n_orders, sku_rows, batch):  # pragma: no cover
         user_ids = list(
             User.objects.filter(username__startswith=USER_PREFIX).values_list("id", flat=True)
         )
@@ -269,7 +269,7 @@ class Command(BaseCommand):
             if created % 10_000 == 0 or created == n_orders:
                 self.stdout.write(f"  订单：{created}/{n_orders}")
 
-    def _spread_order_dates(self):
+    def _spread_order_dates(self):  # pragma: no cover
         """把历史订单的 created_at 摊到近 180 天，模拟真实时间分布。"""
         with connection.cursor() as cur:
             cur.execute(
@@ -278,7 +278,7 @@ class Command(BaseCommand):
                 [f"{ORDER_PREFIX}%"],
             )
 
-    def _report(self):
+    def _report(self):  # pragma: no cover
         self.stdout.write("当前数据量：")
         self.stdout.write(f"  分类 {Category.objects.filter(slug__startswith='perf-cat-').count()}")
         self.stdout.write(f"  商品 {Product.objects.filter(slug__startswith=SLUG_PREFIX).count()}")

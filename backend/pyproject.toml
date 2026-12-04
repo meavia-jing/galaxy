@@ -40,6 +40,8 @@ omit = [
     "*/__init__.py",
     "manage.py",
     "config/*",
+    # 运维脚本（压测灌数），与 seed_demo 同类，不作为业务覆盖率分母
+    "*/management/commands/seed_perf.py",
 ]
 
 [tool.coverage.report]
