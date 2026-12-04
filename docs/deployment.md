@@ -37,6 +37,19 @@ FLUSH PRIVILEGES;
 
 Redis 仅监听 127.0.0.1，使用独立 DB 索引（默认 `/1`），不保存订单事实数据。
 
+### 3.1 若使用 MySQL 8.0（而非 MariaDB）
+
+MySQL 8 默认认证插件是 `caching_sha2_password`，PyMySQL 必须在装有 `cryptography` 时才能完成握手；
+否则报 `RuntimeError: 'cryptography' package is required for sha256_password or caching_sha2_password auth methods`。
+
+- **推荐**：`backend/requirements.txt` 增加 `cryptography`（或在 `pip install -r` 后单独 `pip install cryptography`）；
+- **替代**：改用 `mysqlclient` 驱动（需 `default-libmysqlclient-dev`，§2 已含）；
+- **不要**沿用 I10 演练里的 `mysql_native_password`——那是为了在无 sudo 的演练环境绕开缺包，属于临时手段，
+  生产按此配置会降低认证强度。
+
+> 来由：I10-T03 双库演练只用 `mysql_native_password` 跑通兼容性，项目所有者 2026-12-04 判定「接受，
+> 上线前改部署文档」，本小节即该动作。
+
 ## 4 应用安装
 
 ```bash
