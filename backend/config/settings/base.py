@@ -108,6 +108,13 @@ if env("DB_ENGINE", "sqlite") == "mysql":
             # 数据库重启/网络抖动后复用陈旧连接会直接 500：让 Django 在复用前做存活检查。
             # 生产演练（I10-T04）实测：无此项时 MariaDB 重启后 ready 持续 503，只能重启 gunicorn 恢复。
             "CONN_HEALTH_CHECKS": True,
+            # 测试库显式指定字符集：Django 建 test_<NAME> 时默认继承**服务端**默认字符集，
+            # 而 MariaDB 在某些发行版/--no-defaults 启动下默认是 latin1，
+            # 中文夹具会直接 1366 Incorrect string value（I10-T03 双库对比时实测踩到）。
+            "TEST": {
+                "CHARSET": "utf8mb4",
+                "COLLATION": "utf8mb4_unicode_ci",
+            },
         }
     }
 else:
