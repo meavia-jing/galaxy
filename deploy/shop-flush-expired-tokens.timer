@@ -1,0 +1,12 @@
+[Unit]
+Description=每天清理一次已过期的 JWT 刷新令牌
+
+[Timer]
+# 每天 03:30（低峰）。Persistent=true：机器在 03:30 关机时，开机后补跑一次。
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+AccuracySec=1min
+Unit=shop-flush-expired-tokens.service
+
+[Install]
+WantedBy=timers.target

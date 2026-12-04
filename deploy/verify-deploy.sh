@@ -80,6 +80,19 @@ for unit in shop-close-expired.timer shop-consume-notifications.timer; do
   if systemctl is-active --quiet "$unit"; then ok "$unit 运行中"; else bad "$unit 未运行"; fi
 done
 
+# 令牌清理是每天 03:30 跑一次，不可能在验收窗口里等到触发；这里只校验
+# enable + active + 能被 systemd 解析出下次触发时间，真正跑没跑看 is-failed。
+TOKEN_TIMER=shop-flush-expired-tokens.timer
+if systemctl is-enabled --quiet "$TOKEN_TIMER"; then ok "$TOKEN_TIMER 已 enable"; else bad "$TOKEN_TIMER 未 enable"; fi
+if systemctl is-active --quiet "$TOKEN_TIMER"; then ok "$TOKEN_TIMER 运行中"; else bad "$TOKEN_TIMER 未运行"; fi
+NEXT_TOKEN=$(systemctl list-timers "$TOKEN_TIMER" --all --no-pager --output=json 2>/dev/null \
+  | grep -o '"next": *[0-9]*' | head -1 | grep -o '[0-9]*')
+if [ -n "$NEXT_TOKEN" ] && [ "$NEXT_TOKEN" != "0" ]; then
+  ok "$TOKEN_TIMER 有下次触发时间（epoch $NEXT_TOKEN）"
+else
+  bad "$TOKEN_TIMER 解析不出下次触发时间（OnCalendar 写错？）"
+fi
+
 # 只查 active 不够：timer 活着但 service 一直失败也算没落地。
 before_close=$(systemctl show -p ExecMainExitTimestamp --value shop-close-expired.service)
 before_notify=$(systemctl show -p ExecMainExitTimestamp --value shop-consume-notifications.service)
@@ -100,6 +113,7 @@ else
 fi
 if systemctl is-failed --quiet shop-close-expired.service; then bad "close_expired_orders 上一次执行失败"; else ok "close_expired_orders 上一次执行成功"; fi
 if systemctl is-failed --quiet shop-consume-notifications.service; then bad "consume_notifications 上一次执行失败（切点被删会这样）"; else ok "consume_notifications 上一次执行成功"; fi
+if systemctl is-failed --quiet shop-flush-expired-tokens.service; then bad "flushexpiredtokens 上一次执行失败"; else ok "flushexpiredtokens 无失败记录（未到 03:30 时属「还没跑过」，正常）"; fi
 
 printf '\n结果：\033[1;32m%d 通过\033[0m，\033[1;31m%d 失败\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

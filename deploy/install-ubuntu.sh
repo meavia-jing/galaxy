@@ -127,16 +127,19 @@ systemctl restart $APP
 sleep 3
 systemctl is-active --quiet $APP || { journalctl -u $APP -n 30 --no-pager; die "gunicorn 未启动"; }
 
-# 定时任务：超时关单与通知投递。缺了这两条，过期单永远停在待支付、
-# 占用的库存与券不归还，站内通知也一条都不会出现。
+# 定时任务：超时关单、通知投递、令牌清理。缺了前两条，过期单永远停在待支付、
+# 占用的库存与券不归还，站内通知也一条都不会出现；缺了第三条，JWT 黑名单表
+# 会随刷新次数一直增长（每次刷新都写一行，永不删除）。
 for unit in $APP-close-expired.service $APP-close-expired.timer \
-            $APP-consume-notifications.service $APP-consume-notifications.timer; do
+            $APP-consume-notifications.service $APP-consume-notifications.timer \
+            $APP-flush-expired-tokens.service $APP-flush-expired-tokens.timer; do
   sed -e "s|^User=.*|User=$APP|" -e "s|^Group=.*|Group=$APP|" \
     "$RELEASE_DIR/deploy/$unit" > "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
-systemctl enable --now $APP-close-expired.timer $APP-consume-notifications.timer >/dev/null 2>&1
-for unit in $APP-close-expired.timer $APP-consume-notifications.timer; do
+systemctl enable --now $APP-close-expired.timer $APP-consume-notifications.timer \
+  $APP-flush-expired-tokens.timer >/dev/null 2>&1
+for unit in $APP-close-expired.timer $APP-consume-notifications.timer $APP-flush-expired-tokens.timer; do
   systemctl is-active --quiet "$unit" || die "$unit 未运行（定时任务没起来）"
 done
 
