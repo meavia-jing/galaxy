@@ -63,7 +63,7 @@ Playwright 真正启动了 Chrome 并打开了本项目前台首页，说明浏�
 | --- | --- | --- |
 | `user-mysql` | `mysql_query`: `SELECT VERSION(), COUNT(catalog_product), COUNT(accounts_address)` | `13.0.2-MariaDB, products=8, addresses=2`，耗时 4.89 ms |
 | `user-redis` | `get mcp:check` | `ok-2026` |
-| `cursor-computer-use` | `computer_screenshot` | 成功捕获 1920×1080 主屏（见 `docs/screenshots/07-mcp-computer-use.png`） |
+| `cursor-computer-use` | `computer_screenshot` | 成功捕获 1920×1080 主屏（见 `docs/screenshots/07-mcp-computer-use.webp`） |
 
 ### 2.4 命名空间状态（Cursor 工具目录）
 
