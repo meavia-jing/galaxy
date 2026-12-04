@@ -111,15 +111,25 @@ def check_registry() -> None:
 
     index = read(I10_DOCS / "index.md")
     # 只数「任务状态表」的行：先前按全文计 "待判定"，正文里提一句就会被多算一次（实测踩过）。
-    pending = [
-        cells[0].strip()
-        for line in index.splitlines()
-        if (cells := [c.strip() for c in line.strip().strip("|").split("|")])
-        and cells[0].startswith("I10-T0")
-        and "待判定" in cells
-    ]
-    add("REG-04", "registry", not pending,
-        f"人工签署：{len(pending)}/5 待判定（{'、'.join(pending) or '无'}）；AI 不预填，等人签", warn=True)
+    # 再修一次：只看「人工审核」列是否带 ✅。原先只判「有没有『待判定』字样」，把该格改成
+    # 🚧（进行中）后字样消失，脚本就误判为已签署——2026-12-04 实测报出 19/19 假绿灯。
+    signed: list[str] = []
+    pending: list[str] = []
+    for line in index.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not cells or not cells[0].startswith("I10-T0") or len(cells) < 4:
+            continue
+        # 列序：任务 | 名称 | AI 交付 | 人工审核 | 证据
+        verdict = cells[3]
+        (signed if verdict.startswith("✅") else pending).append(cells[0])
+    add(
+        "REG-04",
+        "registry",
+        not pending,
+        f"人工签署：{len(signed)}/5 已签（{'、'.join(signed) or '无'}）；"
+        f"待签 {len(pending)}（{'、'.join(pending) or '无'}）；AI 不预填，等人签",
+        warn=True,
+    )
 
 
 # --- 2 数值证据 -------------------------------------------------------------
