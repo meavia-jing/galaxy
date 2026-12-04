@@ -110,9 +110,16 @@ def check_registry() -> None:
     add("REG-03", "registry", proc.returncode == 0, f"需求追踪表结构校验（{summary}）")
 
     index = read(I10_DOCS / "index.md")
-    pending = index.count("待判定")
-    add("REG-04", "registry", pending == 0,
-        f"人工签署：{pending} 个任务仍为「待判定」（AI 不预填，等人签）", warn=True)
+    # 只数「任务状态表」的行：先前按全文计 "待判定"，正文里提一句就会被多算一次（实测踩过）。
+    pending = [
+        cells[0].strip()
+        for line in index.splitlines()
+        if (cells := [c.strip() for c in line.strip().strip("|").split("|")])
+        and cells[0].startswith("I10-T0")
+        and "待判定" in cells
+    ]
+    add("REG-04", "registry", not pending,
+        f"人工签署：{len(pending)}/5 待判定（{'、'.join(pending) or '无'}）；AI 不预填，等人签", warn=True)
 
 
 # --- 2 数值证据 -------------------------------------------------------------
