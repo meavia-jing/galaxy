@@ -11,7 +11,7 @@
 | --- | --- | --- | --- | --- |
 | I10-T01 | 需求追踪和端到端回归 | ✅ 2026-12-03（14 行追踪表 + trace-check + 交易分支补测 + 16 条 E2E） | 待判定 | [需求追踪表](需求追踪表.md)、[端到端回归](端到端回归.md) |
 | I10-T02 | 性能与并发验证 | ✅ 2026-12-04（320.6 req/s、读 P95 387.1ms、写 P95 405.5ms、错误率 0、并发 54 passed；3→9 workers 调优后达标） | 待判定 | [性能报告](../../testing/性能报告.md) |
-| I10-T03 | 安全、浏览器和数据库兼容 | ⬜ 未开始 | — | — |
+| I10-T03 | 安全、浏览器和数据库兼容 | ✅ 2026-12-04（安全自查 28/28；MariaDB 10.11.14 与 MySQL 8.0.46 各 50 迁移/35 表/423 passed、结构差异 0；Chrome 158.0.8127.89 / Edge 158.0.4370.45 / Firefox 132.0；布局 3×4×8 = 96/96） | 待判定 | [安全自查](安全自查.md)、[兼容性报告](兼容性报告.md) |
 | I10-T04 | 全新部署、升级回滚与恢复演练 | ✅ 2026-12-03（WSL2 用户态等价环境：冷安装 117.2s、升级迁移 1.33s、切链 1.18~1.31s、回滚 1.34s、重启恢复 1.27s、RPO 0.11s / RTO 1.12s、15/15 断言；修复 DB 重启后 ready 503） | 待判定 | [部署演练](部署演练.md) |
 | I10-T05 | 文档、运维及最终人工审核 | 🚧 部分（已有部署/备份/测试文档；缺告警与故障处置、任务登记、终审） | 待判定 | — |
 
@@ -34,7 +34,19 @@ bash scripts/i10/07-backup-restore.sh  # RPO 0.11s / RTO 0.69s（含校验 1.12s
 bash scripts/i10/08-upgrade-drill.sh r0 r2up
 ```
 
+T03 复核（2026-12-04 11:00~11:20）：
+
+```powershell
+.venv\Scripts\python.exe scripts\i10\14-security-check.py        # 28/28
+pwsh -File scripts\i10\13-dual-db.ps1 -Target mariadb            # 423 passed
+pwsh -File scripts\i10\13-dual-db.ps1 -Target mysql              # 423 passed
+.venv\Scripts\python.exe scripts\i10\16-schema-diff.py           # 35/35 表，差异 0
+node scripts\i10\15-browser-matrix.mjs                           # 96/96
+```
+
+原始产物：`compat-mariadb-20261204-111049.json`、`compat-mysql-20261204-110907.json`、`schema-diff.json`、`browser-matrix.json`（均在 `docs/testing/reports/`）。
+
 ## 3 结论
 
-- 迭代状态：**进行中（3/5 任务 AI 已交付，0 项人工签署）**；
+- 迭代状态：**进行中（4/5 任务 AI 已交付，0 项人工签署）**；
 - 未登记基线、未打标签；收尾条件见 `docs/plans/I10.md` §8。

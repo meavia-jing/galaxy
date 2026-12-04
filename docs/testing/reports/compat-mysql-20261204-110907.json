@@ -1,0 +1,24 @@
+{
+  "target": "mysql",
+  "label": "MySQL 8.0",
+  "host": "127.0.0.1",
+  "port": 3308,
+  "database": "shop_mysql8",
+  "started_at": "2026-12-04T11:09:07.9677470+08:00",
+  "server": "8.0.46-0ubuntu0.24.04.5",
+  "migrations": {
+    "applied": 50,
+    "pending": 0
+  },
+  "tables": 35,
+  "migrate_check": true,
+  "migrate_seconds": 2.49,
+  "tests": {
+    "summary": "423 passed in 79.97s (0:01:19)",
+    "seconds": 87.41,
+    "exit_code": 0
+  },
+  "git_commit": "faabb27",
+  "ok": true,
+  "finished_at": "2026-12-04T11:10:49.2040482+08:00"
+}
