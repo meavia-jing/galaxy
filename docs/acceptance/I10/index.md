@@ -23,8 +23,8 @@ python scripts\trace-check.py                  # 14 行结构 + 路径
 pwsh -File scripts\test-all.ps1 -Full          # 冒烟/pytest/Vitest/E2E/契约/迁移/行数
 ```
 
-T01 最近一次执行：2026-12-03 19:24，`test-all -Full` **10/10**（323.4s）、pytest **423**、Vitest **192**、E2E **16**；`trace-check.py` 14 行 / 99 路径全存在。
-原始报告：`docs/testing/reports/test-all-20261203-191904-full.json`、`docs/testing/reports/smoke-20261203-191907-full.json`。
+T01 最近一次执行：2026-12-04 11:33，`test-all -Full` **10/10**（253.3s）、pytest **423**、Vitest **192**、E2E **16**、冒烟 **14/14**；`trace-check.py` 14 行 / 99 路径全存在。
+原始报告：`docs/testing/reports/test-all-20261204-113337-full.json`、`docs/testing/reports/smoke-20261204-113342-full.json`。
 
 T04 复核（WSL Ubuntu 24.04.4，2026-12-04 09:44~09:48）：
 
@@ -45,6 +45,11 @@ node scripts\i10\15-browser-matrix.mjs                           # 96/96
 ```
 
 原始产物：`compat-mariadb-20261204-111049.json`、`compat-mysql-20261204-110907.json`、`schema-diff.json`、`browser-matrix.json`（均在 `docs/testing/reports/`）。
+
+T03 发版门禁复核（2026-12-04 11:33，`test-all -Full` 10/10）：两条 E2E（`E2E-14`/`E2E-16`）与安全自查当时的失败均为**环境假红**——
+会话里残留双库演练的 `DB_*` 覆盖，导致 E2E 的 `manage.py` 子进程连的是排练库而页面写的是演示库。
+清掉覆盖后两条 E2E **2 passed / 57.0s**、`14-security-check.py` 重跑 **28/28**；门禁脚本已内置清除并告警（复盘见
+`docs/testing/测试计划.md` §13.16）。为守住 400 行上限，自查脚本已拆为 CLI（87 行）+ `scripts/i10/security_checks.py`（370 行）。
 
 T05 复核（2026-12-04 11:40）：
 

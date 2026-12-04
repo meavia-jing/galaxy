@@ -61,6 +61,16 @@ $mode = if ($Fast) { 'fast' } elseif ($Full) { 'full' } else { 'commit' }
 $script:steps = [System.Collections.Generic.List[object]]::new()
 $startedAt = Get-Date
 
+# 环境隔离：进程级 DB_* 覆盖会让整轮门禁连到「排练库」，而开发服务器仍连 .env 里的库，
+# 于是 E2E 里「页面写的」和「manage.py 子进程读的」不是同一个库，表现为莫名其妙的假红
+# （I10 排障实录：残留 DB_PORT=3307 导致通知消费扫了另一个库）。门禁只认各环境 .env。
+$dbOverrides = @(Get-ChildItem Env:DB_* -ErrorAction SilentlyContinue)
+if ($dbOverrides.Count -gt 0) {
+    $listed = ($dbOverrides | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '
+    Write-Host "[WARN] 已清除进程级 DB_* 覆盖，改用 .env：$listed" -ForegroundColor Yellow
+    $dbOverrides | ForEach-Object { Remove-Item "Env:$($_.Name)" -ErrorAction SilentlyContinue }
+}
+
 function Write-Head {
     param([string]$Text)
     Write-Host ''

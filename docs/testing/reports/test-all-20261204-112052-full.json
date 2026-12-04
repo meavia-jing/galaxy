@@ -1,0 +1,69 @@
+{
+  "mode": "full",
+  "started_at": "2026-12-04 11:20:52",
+  "seconds": 323.8,
+  "min_coverage": 86.2,
+  "exit_code": 1,
+  "steps": [
+    {
+      "name": "冒烟 14 项",
+      "ok": false,
+      "seconds": 6.2,
+      "detail": "13/14 通过"
+    },
+    {
+      "name": "pytest（含覆盖率）",
+      "ok": true,
+      "seconds": 119.8,
+      "detail": "423 passed / 覆盖率 90.7%"
+    },
+    {
+      "name": "覆盖率门槛",
+      "ok": true,
+      "seconds": 0.0,
+      "detail": "90.7% ≥ 86.2%"
+    },
+    {
+      "name": "Vitest",
+      "ok": true,
+      "seconds": 22.0,
+      "detail": "192 条通过"
+    },
+    {
+      "name": "typecheck",
+      "ok": true,
+      "seconds": 10.3,
+      "detail": "无类型错误"
+    },
+    {
+      "name": "spectacular --validate",
+      "ok": true,
+      "seconds": 2.8,
+      "detail": "0 错误 0 警告"
+    },
+    {
+      "name": "makemigrations --check",
+      "ok": true,
+      "seconds": 2.0,
+      "detail": "No changes detected"
+    },
+    {
+      "name": "count-progress --check",
+      "ok": true,
+      "seconds": 0.2,
+      "detail": "计划文档与统计一致"
+    },
+    {
+      "name": "Playwright E2E",
+      "ok": false,
+      "seconds": 149.8,
+      "detail": "14 条通过"
+    },
+    {
+      "name": "npm run build",
+      "ok": true,
+      "seconds": 9.9,
+      "detail": "构建成功"
+    }
+  ]
+}
