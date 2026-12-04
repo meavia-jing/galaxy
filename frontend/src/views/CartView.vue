@@ -132,7 +132,7 @@ function remove(item: CartItem): Promise<void> | void {
       </p>
 
       <p class="notice" style="margin-top: 14px">
-        结算页可查看服务端报价；下单与库存占用在 I04-T03 开放，报价页不会产生任何订单。
+        结算页金额以服务端报价为准；提交订单时锁定库存，商品标题与单价按提交那一刻的快照保存。
       </p>
     </template>
   </div>

@@ -153,7 +153,7 @@ async function addCurrentSku(): Promise<void> {
           </div>
 
           <div class="notice" style="margin-top: 18px">
-            下单与支付将在后续迭代（I04-T02/T03、I05）开放；当前可加入购物车，不会产生订单或扣款。
+            加入购物车不占用库存：提交订单时才锁库存，支付成功后扣减。
           </div>
 
           <div v-if="inStock" class="buy-row">
