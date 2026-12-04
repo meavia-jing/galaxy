@@ -423,6 +423,217 @@ paths:
               schema:
                 $ref: '#/components/schemas/Quote'
           description: ''
+  /api/v1/conversations/:
+    get:
+      operationId: conversation_list
+      description: 只返回当前登录用户发起的会话，含已关闭；按最近活动倒序。每条带未读消息数与关联订单的脱敏摘要。
+      summary: 我的客服会话列表
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConversation'
+          description: ''
+    post:
+      operationId: conversation_create
+      description: order_no 必须是本人订单，他人订单与不存在订单同样返回 404 ORDER_NOT_FOUND。同一订单同时只允许一条未关闭会话，重复创建返回
+        409 CONVERSATION_ALREADY_OPEN，并在 fields.conversation_id 带回既有会话。新建会话状态为 waiting，等待客服领取。
+      summary: 针对本人订单发起客服会话
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConversationCreateRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/:
+    get:
+      operationId: conversation_retrieve
+      description: 发起人与已领取客服可读。管理员（is_staff_allowed）可只读，每次读取写一条 AuditLog（conversation.admin_view，不复制消息正文）。非成员与不存在的会话同样返回
+        404 CONVERSATION_NOT_FOUND。
+      summary: 会话详情：成员可读，管理员只读并留审计
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+          description: ''
+  /api/v1/conversations/{id}/close/:
+    post:
+      operationId: conversation_close
+      description: 发起人与已领取客服都能关闭；关闭后为终态，再发消息返回 409 CONVERSATION_CLOSED。重复关闭返回 200
+        且 changed=false，不刷新 closed_at。管理员只读返回 403；非成员 404。
+      summary: 关闭客服会话
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationCloseResponse'
+          description: ''
+  /api/v1/conversations/{id}/messages/:
+    get:
+      operationId: conversation_messages_list
+      description: 成员（发起人 / 已领取客服）可读；管理员只读并写 AuditLog。按 id 升序返回，next_after_id 直接作为下一次轮询的
+        after_id；has_more=true 表示还有积压，应立刻再拉一次。非成员与不存在的会话同样返回 404 CONVERSATION_NOT_FOUND。
+      summary: 按 after_id 增量拉取会话消息
+      parameters:
+      - in: query
+        name: after_id
+        schema:
+          type: integer
+        description: 只返回 id 大于该值的消息；缺省 0 表示从头拉
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+        description: 每批条数，默认 50、上限 100
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+          description: ''
+    post:
+      operationId: conversation_messages_create
+      description: sender 恒为登录用户，请求体传 sender / sender_id / role 无效。同一 (conversation,
+        sender, client_message_id) 同正文重发返回 200 且 deduplicated=true，不新增行；同 ID 异正文返回
+        409 CLIENT_MESSAGE_ID_CONFLICT；正文为空或超过 2000 字返回 400 INVALID_MESSAGE_BODY；缺少
+        client_message_id 返回 400 CLIENT_MESSAGE_ID_REQUIRED。已关闭会话返回 409 CONVERSATION_CLOSED；管理员（只读）返回
+        403 FORBIDDEN；非成员 404。
+      summary: 发送一条消息（同 client_message_id 幂等）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MessageCreateRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSendResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSendResponse'
+          description: ''
+  /api/v1/conversations/{id}/read/:
+    post:
+      operationId: conversation_read
+      description: 会话成员各自一条游标，只前进不后退。message_id 不属于该会话或不是正整数返回 400 INVALID_READ_CURSOR；小于当前游标返回
+        409 CURSOR_NOT_ADVANCING（等于当前值是幂等 200，changed=false）；管理员只读、没有游标，返回 403 FORBIDDEN。响应带回推进后的
+        unread_count，前端可直接刷新未读徽标。
+      summary: 标记会话已读到某条消息
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReadCursorRequestRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadCursor'
+          description: ''
   /api/v1/coupon-templates/:
     get:
       operationId: api_v1_coupon_templates_list
@@ -1040,6 +1251,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedPublicReview'
           description: ''
+  /api/v1/support/conversations/:
+    get:
+      operationId: support_conversation_list
+      description: 仅 role=agent 可访问，其他角色返回 403 FORBIDDEN。status=waiting 为公共待领取池；status=active
+        / closed 只返回当前客服自己领取的会话。非法状态返回 400 INVALID_CONVERSATION_STATUS。
+      summary: 客服工作台会话队列
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 页码，从 1 开始
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每页条数，上限 100，默认 20
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - closed
+          - waiting
+        description: 默认 waiting；active / closed 只返回自己领取的
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedConversation'
+          description: ''
+  /api/v1/support/conversations/{id}/claim/:
+    post:
+      operationId: support_conversation_claim
+      description: 仅 role=agent 可领取。两客服并发领取同一条会话时只有一个成功，另一个返回 409 CONVERSATION_ALREADY_CLAIMED；同一客服重复领取返回
+        200 且 changed=false；已关闭或不可领取返回 409 CONVERSATION_NOT_CLAIMABLE。
+      summary: 客服领取待处理会话
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationClaimResponse'
+          description: ''
   /api/v1/users/me/:
     get:
       operationId: api_v1_users_me_retrieve
@@ -1125,7 +1396,9 @@ paths:
   /health/ready/:
     get:
       operationId: health_ready_retrieve
-      summary: 就绪探针：数据库或缓存不可用时返回 503 degraded
+      description: 200 返回 `data.status/checks`；503 走统一错误信封，`code=DEPENDENCY_UNAVAILABLE`，`fields`
+        只列不可用的依赖（如 `cache=unavailable`），方便监控按 code/字段分支。
+      summary: 就绪探针：数据库或缓存不可用时返回 503 DEPENDENCY_UNAVAILABLE
       tags:
       - health
       security:
@@ -1141,7 +1414,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Readiness'
+                $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
 components:
   schemas:
@@ -1436,6 +1709,185 @@ components:
       required:
       - slug
       - title
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - assigned_agent
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationClaimResponse:
+      type: object
+      description: 领取结果：``changed=False`` 表示同一客服重复领取，不是错误。
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        changed:
+          type: boolean
+      required:
+      - assigned_agent
+      - changed
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationCloseResponse:
+      type: object
+      description: 关闭结果：``changed=False`` 表示此前已关闭，不是错误。
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        viewer_role:
+          type: string
+        order:
+          $ref: '#/components/schemas/ConversationOrderSummary'
+        assigned_agent:
+          type: string
+          nullable: true
+        unread_count:
+          type: integer
+        last_message_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        claimed_at:
+          type: string
+          format: date-time
+          nullable: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        changed:
+          type: boolean
+      required:
+      - assigned_agent
+      - changed
+      - claimed_at
+      - closed_at
+      - created_at
+      - id
+      - last_message_at
+      - order
+      - status
+      - status_display
+      - unread_count
+      - viewer_role
+    ConversationCreateRequestRequest:
+      type: object
+      properties:
+        order_no:
+          type: string
+          minLength: 1
+          maxLength: 32
+      required:
+      - order_no
+    ConversationOrderSummary:
+      type: object
+      description: |-
+        会话关联订单的脱敏摘要（无地址、无手机号、无用户 ID）。
+
+        类名必须带 ``Conversation`` 前缀：drf-spectacular 按类名生成组件名，
+        与 ``orders.serializers.OrderSummarySerializer`` 同名会触发 schema 警告。
+      properties:
+        order_no:
+          type: string
+        status:
+          type: string
+        status_display:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        payable_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - created_at
+      - order_no
+      - payable_amount
+      - status
+      - status_display
     Coupon:
       type: object
       description: |-
@@ -1556,6 +2008,30 @@ components:
           type: string
       required:
       - csrf_token
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - code
+      - message
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+        request_id:
+          type: string
+      required:
+      - error
+      - request_id
     Liveness:
       type: object
       properties:
@@ -1590,6 +2066,93 @@ components:
       - id
       - notification
       - unread_count
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        conversation_id:
+          type: string
+        sender_role:
+          type: string
+        sender_display:
+          type: string
+        body:
+          type: string
+        is_mine:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - body
+      - conversation_id
+      - created_at
+      - id
+      - is_mine
+      - sender_display
+      - sender_role
+    MessageCreateRequestRequest:
+      type: object
+      description: |-
+        发送消息：只接受这两个字段。
+
+        长度与必填校验刻意留给服务层（``INVALID_MESSAGE_BODY`` /
+        ``CLIENT_MESSAGE_ID_REQUIRED``），避免 400 码在序列化器与服务层出现两套口径。
+        ``sender`` / ``sender_id`` / ``role`` 即使传了也不会被读取。
+      properties:
+        client_message_id:
+          type: string
+          default: ''
+        body:
+          type: string
+          default: ''
+    MessagePage:
+      type: object
+      description: 增量拉取响应：``next_after_id`` 直接作为下一次轮询的 ``after_id``。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_after_id:
+          type: string
+        has_more:
+          type: boolean
+      required:
+      - has_more
+      - items
+      - next_after_id
+    MessageSendResponse:
+      type: object
+      description: 发送结果：``deduplicated=true`` 表示命中同一 ``client_message_id`` 的旧消息。
+      properties:
+        id:
+          type: string
+        conversation_id:
+          type: string
+        sender_role:
+          type: string
+        sender_display:
+          type: string
+        body:
+          type: string
+        is_mine:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        deduplicated:
+          type: boolean
+      required:
+      - body
+      - conversation_id
+      - created_at
+      - deduplicated
+      - id
+      - is_mine
+      - sender_display
+      - sender_role
     MockPaymentRequestRequest:
       type: object
       description: '``POST /orders/<order_no>/mock-payments/`` 的请求体。'
@@ -2020,6 +2583,25 @@ components:
       - status
       - status_display
       - titles
+    PaginatedConversation:
+      type: object
+      description: 会话列表分页信封（与 ``StandardPagination`` 输出一致）。
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        page:
+          type: integer
+        page_size:
+          type: integer
+        total:
+          type: integer
+      required:
+      - items
+      - page
+      - page_size
+      - total
     PaginatedCouponList:
       type: object
       properties:
@@ -2551,6 +3133,31 @@ components:
       - marked
       - through_id
       - unread_count
+    ReadCursor:
+      type: object
+      properties:
+        last_read_message_id:
+          type: integer
+        unread_count:
+          type: integer
+        changed:
+          type: boolean
+      required:
+      - changed
+      - last_read_message_id
+      - unread_count
+    ReadCursorRequestRequest:
+      type: object
+      description: |-
+        标记已读：只接受 ``message_id``，游标归属由登录态决定。
+
+        ``message_id`` 用 CharField 接住：类型/范围校验统一交给服务层，
+        避免序列化器与服务层各有一套 400 码（``INVALID_REQUEST`` vs
+        ``INVALID_READ_CURSOR``），前端只需认后者。
+      properties:
+        message_id:
+          type: string
+          default: ''
     Readiness:
       type: object
       properties:

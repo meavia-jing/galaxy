@@ -191,3 +191,33 @@ def test_envelope_middleware_ignores_non_api_paths():
         request, RuntimeError("boom")
     ) is None
 
+
+def test_ready_probe_healthy_keeps_data_envelope(api_client):
+    """[INT-ERR-08][I01-T03] 就绪探针正常时仍是 `data.status/checks` 形状。"""
+    response = api_client.get("/health/ready/")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data"]["status"] == "ok"
+    assert body["data"]["checks"] == {"database": "ok", "cache": "ok"}
+
+
+@override_settings(CACHES=BROKEN_CACHES)
+def test_ready_probe_503_uses_contract_code(api_client):
+    """[INT-ERR-09][I01-T03] 降级返回 503 信封 DEPENDENCY_UNAVAILABLE，只列不可用依赖。
+
+    原实现把整个 `{"status": "degraded", "checks": {...}}` 塞进 `fields`，code 还是兜底的
+    `ERROR`；监控按 code 分支时无法区分「依赖挂了」和「未知错误」。
+    """
+    response = api_client.get("/health/ready/")
+
+    assert response.status_code == 503
+    body = response.json()
+    assert body["error"]["code"] == "DEPENDENCY_UNAVAILABLE"
+    assert body["error"]["message"].startswith("依赖服务暂不可用")
+    assert body["error"]["fields"] == {"cache": "unavailable"}
+    assert body["request_id"] == response["X-Request-ID"]
+    raw = response.content.decode()
+    assert "degraded" not in raw
+    assert '"checks"' not in raw
+

@@ -1396,7 +1396,9 @@ paths:
   /health/ready/:
     get:
       operationId: health_ready_retrieve
-      summary: 就绪探针：数据库或缓存不可用时返回 503 degraded
+      description: 200 返回 `data.status/checks`；503 走统一错误信封，`code=DEPENDENCY_UNAVAILABLE`，`fields`
+        只列不可用的依赖（如 `cache=unavailable`），方便监控按 code/字段分支。
+      summary: 就绪探针：数据库或缓存不可用时返回 503 DEPENDENCY_UNAVAILABLE
       tags:
       - health
       security:
@@ -1412,7 +1414,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Readiness'
+                $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
 components:
   schemas:
@@ -2006,6 +2008,30 @@ components:
           type: string
       required:
       - csrf_token
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - code
+      - message
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+        request_id:
+          type: string
+      required:
+      - error
+      - request_id
     Liveness:
       type: object
       properties:

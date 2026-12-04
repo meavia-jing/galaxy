@@ -33,6 +33,7 @@ expect "redis 停后 live" 200 "$BASE/health/live/"
 READY=$(curl -s "$BASE/health/ready/")
 echo "  ready body: $READY"
 if printf '%s' "$READY" | grep -q '"cache":"unavailable"'; then ok "ready 报 cache=unavailable"; else bad "ready 未报 cache=unavailable"; fi
+if printf '%s' "$READY" | grep -q '"code":"DEPENDENCY_UNAVAILABLE"'; then ok "ready 错误码 DEPENDENCY_UNAVAILABLE"; else bad "ready 错误码不是 DEPENDENCY_UNAVAILABLE"; fi
 expect "redis 停后 ready" 503 "$BASE/health/ready/"
 redis-server --port 6380 --daemonize yes --dir "$ROOT/shared" --logfile "$ROOT/logs/redis.log"
 sleep 1
@@ -45,6 +46,7 @@ expect "mariadb 停后 live" 200 "$BASE/health/live/"
 READY=$(curl -s "$BASE/health/ready/")
 echo "  ready body: $READY"
 if printf '%s' "$READY" | grep -q '"database":"unavailable"'; then ok "ready 报 database=unavailable"; else bad "ready 未报 database=unavailable"; fi
+if printf '%s' "$READY" | grep -q '"code":"DEPENDENCY_UNAVAILABLE"'; then ok "ready 错误码 DEPENDENCY_UNAVAILABLE"; else bad "ready 错误码不是 DEPENDENCY_UNAVAILABLE"; fi
 expect "mariadb 停后 ready" 503 "$BASE/health/ready/"
 nohup mariadbd --no-defaults --basedir=/usr \
   --datadir="$ROOT/shared/mysql-data" --port=3307 --bind-address=127.0.0.1 \

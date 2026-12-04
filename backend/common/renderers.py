@@ -1,6 +1,7 @@
 """Uniform JSON envelope: {"data": ..., "request_id": ...}."""
 from rest_framework.renderers import JSONRenderer
 
+from .errors import DEFAULT_CODES
 from .middleware import get_request_id
 
 
@@ -23,10 +24,13 @@ class EnvelopeJSONRenderer(JSONRenderer):
             if isinstance(data, dict) and "error" in data:
                 payload = dict(data)
             else:
+                # 非 DRF 异常处理器产生的 4xx/5xx（例如就绪探针的裸 dict）也要拿到
+                # 稳定错误码，否则监控按 code 分支时只能落到兜底分支。
+                code, message = DEFAULT_CODES.get(status, ("ERROR", "请求失败"))
                 payload = {
                     "error": {
-                        "code": "ERROR",
-                        "message": "请求失败",
+                        "code": code,
+                        "message": message,
                         "fields": data if isinstance(data, dict) else {},
                     }
                 }
