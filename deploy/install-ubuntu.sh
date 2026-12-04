@@ -127,6 +127,19 @@ systemctl restart $APP
 sleep 3
 systemctl is-active --quiet $APP || { journalctl -u $APP -n 30 --no-pager; die "gunicorn 未启动"; }
 
+# 定时任务：超时关单与通知投递。缺了这两条，过期单永远停在待支付、
+# 占用的库存与券不归还，站内通知也一条都不会出现。
+for unit in $APP-close-expired.service $APP-close-expired.timer \
+            $APP-consume-notifications.service $APP-consume-notifications.timer; do
+  sed -e "s|^User=.*|User=$APP|" -e "s|^Group=.*|Group=$APP|" \
+    "$RELEASE_DIR/deploy/$unit" > "/etc/systemd/system/$unit"
+done
+systemctl daemon-reload
+systemctl enable --now $APP-close-expired.timer $APP-consume-notifications.timer >/dev/null 2>&1
+for unit in $APP-close-expired.timer $APP-consume-notifications.timer; do
+  systemctl is-active --quiet "$unit" || die "$unit 未运行（定时任务没起来）"
+done
+
 if [ ! -f "$CERT_DIR/fullchain.pem" ]; then
   openssl req -x509 -nodes -newkey rsa:2048 -days 365 \
     -keyout "$CERT_DIR/privkey.pem" -out "$CERT_DIR/fullchain.pem" \

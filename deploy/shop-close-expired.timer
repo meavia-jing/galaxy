@@ -1,0 +1,12 @@
+[Unit]
+Description=每分钟触发一次 close_expired_orders
+
+[Timer]
+# 开机 90s 后第一次（等 migrate 与依赖服务就绪），之后每 60s 一次。
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=shop-close-expired.service
+
+[Install]
+WantedBy=timers.target

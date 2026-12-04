@@ -1,0 +1,17 @@
+[Unit]
+Description=Shop 关闭超时未支付订单（释放占用库存与券）
+Documentation=file:///srv/shop/current/docs/deployment.md
+After=network.target mariadb.service redis-server.service
+
+[Service]
+Type=oneshot
+User=shop
+Group=shop
+WorkingDirectory=/srv/shop/current/backend
+EnvironmentFile=/srv/shop/shared/.env
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/srv/shop/current/.venv/bin/python manage.py close_expired_orders
+# 单次扫描默认 100 单/批 × 50 批；卡住时宁可这次失败，也不要堵住下一分钟。
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true

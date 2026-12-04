@@ -1,0 +1,17 @@
+[Unit]
+Description=Shop 消费订单/领券事件并投递站内通知
+Documentation=file:///srv/shop/current/docs/deployment.md
+After=network.target mariadb.service redis-server.service
+
+[Service]
+Type=oneshot
+User=shop
+Group=shop
+WorkingDirectory=/srv/shop/current/backend
+EnvironmentFile=/srv/shop/shared/.env
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/srv/shop/current/.venv/bin/python manage.py consume_notifications
+# 切点缺失时命令**故意**以退出码 1 结束，让 systemctl --failed 能看见。
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true

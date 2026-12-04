@@ -74,5 +74,32 @@ head2 "6 明文 HTTP 强制跳转 HTTPS"
 REDIRECT=$(curl -s -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:80:127.0.0.1" "http://$DOMAIN/")
 if [ "$REDIRECT" = "301" ]; then ok "http → https 301"; else bad "http 未跳转，实际 $REDIRECT"; fi
 
+head2 "7 定时任务：单元启用 + 一个周期内真的被触发"
+for unit in shop-close-expired.timer shop-consume-notifications.timer; do
+  if systemctl is-enabled --quiet "$unit"; then ok "$unit 已 enable（开机会自启）"; else bad "$unit 未 enable"; fi
+  if systemctl is-active --quiet "$unit"; then ok "$unit 运行中"; else bad "$unit 未运行"; fi
+done
+
+# 只查 active 不够：timer 活着但 service 一直失败也算没落地。
+before_close=$(systemctl show -p ExecMainExitTimestamp --value shop-close-expired.service)
+before_notify=$(systemctl show -p ExecMainExitTimestamp --value shop-consume-notifications.service)
+echo "  等待 70s 观察两条定时任务是否各跑一轮…"
+sleep 70
+after_close=$(systemctl show -p ExecMainExitTimestamp --value shop-close-expired.service)
+after_notify=$(systemctl show -p ExecMainExitTimestamp --value shop-consume-notifications.service)
+
+if [ -n "$after_close" ] && [ "$after_close" != "$before_close" ]; then
+  ok "close_expired_orders 在 70s 内被触发（$after_close）"
+else
+  bad "close_expired_orders 70s 内未被触发（timer 活着但没跑，查 journalctl -u shop-close-expired）"
+fi
+if [ -n "$after_notify" ] && [ "$after_notify" != "$before_notify" ]; then
+  ok "consume_notifications 在 70s 内被触发（$after_notify）"
+else
+  bad "consume_notifications 70s 内未被触发（timer 活着但没跑，查 journalctl -u shop-consume-notifications）"
+fi
+if systemctl is-failed --quiet shop-close-expired.service; then bad "close_expired_orders 上一次执行失败"; else ok "close_expired_orders 上一次执行成功"; fi
+if systemctl is-failed --quiet shop-consume-notifications.service; then bad "consume_notifications 上一次执行失败（切点被删会这样）"; else ok "consume_notifications 上一次执行成功"; fi
+
 printf '\n结果：\033[1;32m%d 通过\033[0m，\033[1;31m%d 失败\033[0m\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

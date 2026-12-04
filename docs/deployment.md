@@ -107,6 +107,34 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now shop
 ```
 
+### 6.1 定时任务（必配，不是可选项）
+
+两个 Django 管理命令**自己不带计时器**，必须由操作系统每分钟调一次：
+
+| 命令 | 不跑会怎样 | 单元文件 |
+| --- | --- | --- |
+| `manage.py close_expired_orders` | 超过支付时限的订单永远停在 `pending_payment`，其占用的 `stock_reserved` 与锁定的券**永不归还**（商品越卖越少、券再也用不了）；「30 分钟自动关闭」不成立 | `deploy/shop-close-expired.service` + `.timer` |
+| `manage.py consume_notifications` | `OrderEvent` / `CouponEvent` 不入队、不投递，站内通知与未读徽标永远是 0 | `deploy/shop-consume-notifications.service` + `.timer` |
+
+为什么不用进程内 `while True`：进程崩了/重启了计时器就静默停摆，多副本时每份又各跑一遍。
+把「多久跑一次」交给 systemd，把「跑一次做什么」留在命令里，重启后订单还在库里，天然续跑。
+
+```bash
+for u in shop-close-expired.service shop-close-expired.timer \
+         shop-consume-notifications.service shop-consume-notifications.timer; do
+  sudo cp "deploy/$u" /etc/systemd/system/$u
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now shop-close-expired.timer shop-consume-notifications.timer
+systemctl list-timers 'shop-*' --all --no-pager
+```
+
+`deploy/install-ubuntu.sh` 已在第 8 步自动完成上面这组动作并校验两条 timer 处于 active，手工安装时才需要逐条执行。
+
+两条 timer 都用 `OnBootSec` + `OnUnitActiveSec=60s`：固定间隔、不叠跑（上一次没结束就不会启动下一次）。
+两个单元都以 `Type=oneshot` 运行，输出进 journald，`--batch-size` 等参数取命令默认值。
+`consume_notifications` 在发布切点被删时**故意**退出码 1，因此`systemctl --failed` 出现它属于告警，不属噪声。
+
 ## 7 Nginx
 
 仓库模板 `deploy/nginx-shop.conf`（与下文一致，按 §11 替换域名与证书路径）：
@@ -244,6 +272,14 @@ curl -fsS http://127.0.0.1:8001/health/live/
 curl -fsS http://127.0.0.1:8001/health/ready/
 sudo nginx -t
 sudo journalctl -u shop -n 50 --no-pager
+```
+
+定时任务是否真的在跑（两条都应有下一轮时间，`NEXT` 不为空；`journalctl` 最近一分钟应有新行）：
+
+```bash
+systemctl list-timers 'shop-*' --all --no-pager
+sudo journalctl -u shop-close-expired -u shop-consume-notifications -n 20 --no-pager
+sudo systemctl is-failed shop-close-expired shop-consume-notifications || echo "两条上一次都是成功"
 ```
 
 `/health/ready/` 返回 503 时先看 `checks`：`database=unavailable` 查 MariaDB 与凭据，`cache=unavailable` 查 Redis 与 `CACHE_URL`。认证与公开列表在 Redis 故障时会回源，不会整体 500（见 `docs/交接文档.md` §5.1）。
