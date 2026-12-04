@@ -105,6 +105,9 @@ if env("DB_ENGINE", "sqlite") == "mysql":
                 "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
             },
             "CONN_MAX_AGE": 60,
+            # 数据库重启/网络抖动后复用陈旧连接会直接 500：让 Django 在复用前做存活检查。
+            # 生产演练（I10-T04）实测：无此项时 MariaDB 重启后 ready 持续 503，只能重启 gunicorn 恢复。
+            "CONN_HEALTH_CHECKS": True,
         }
     }
 else:
