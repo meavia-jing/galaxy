@@ -5,6 +5,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import Throttled
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,6 +15,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from common.exceptions import BusinessError
+from common.throttling import (
+    AuthAccountThrottle,
+    AuthIpThrottle,
+    login_throttled_message,
+)
 
 from .models import Address
 from .serializers import (
@@ -87,8 +93,18 @@ class RegisterView(APIView):
 
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
-    throttle_scope = "auth_ip"
+    # 两个作用域必须同时在：auth_ip 挡单点爆破，auth_account 挡「换 IP 撞同一个
+    # 账号」。ScopedRateThrottle 一个视图只能挂一个作用域，故用两个固定作用域类。
+    throttle_classes = [AuthIpThrottle, AuthAccountThrottle]
     serializer_class = ShopTokenObtainPairSerializer
+
+    def throttled(self, request, wait):
+        # 默认消息是「请求超过了限速。 Expected available in 60 seconds.」，
+        # 半中半英且会原样显示在登录页。Throttled 会在传入 detail 后面再拼一段
+        # 英文的 wait 说明，所以先让它设好 wait（Retry-After 依赖它）再换 detail。
+        exc = Throttled(wait)
+        exc.detail = login_throttled_message(wait)
+        raise exc
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)

@@ -206,6 +206,21 @@ sudo ln -sf /etc/nginx/sites-available/shop.conf /etc/nginx/sites-enabled/shop.c
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+### 7.1 反向代理层数必须与 `NUM_PROXIES` 一致
+
+登录限流的 IP 桶靠 `X-Forwarded-For` 取真实客户端 IP。Django 侧写死了
+`REST_FRAMEWORK["NUM_PROXIES"] = 1`，含义是「只信最后一跳、且这一跳是本站 Nginx」——
+这正好对应上面 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` 的行为
+（Nginx 把客户端自带值追加在前面，真实 `$remote_addr` 放在最后）。
+
+- **不配这个值时**：DRF 把整个 XFF 串当标识，客户端随便改一个前缀就换一个限流桶，
+  `auth_ip` 30/min 等于不存在。2026-12-04 实测：固定真实 IP、每次换伪造前缀打 40 次，**0 个 429**；
+  配成 `1` 后同样打法 **10 个 429**。
+- **前面再加一层 CDN / 负载均衡时**：按实际层数改，例如 `客户端 → CDN → Nginx → Gunicorn` 要写 `2`。
+  改错了不用等到出事——写死「只信最后一跳」的 `INT-AUTH-18` 会直接红，提醒你把用例与本文一起改。
+- 若某天改成「Gunicorn 直接对外」（不经 Nginx），必须把 `NUM_PROXIES` 设为 `0` 并删掉反向代理，
+  否则客户端可以自带 XFF 冒充任意 IP。
+
 ## 8 健康检查
 
 - `GET /health/live/` 只反映进程存活。

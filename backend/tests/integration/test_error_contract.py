@@ -57,17 +57,22 @@ def test_login_fails_open_when_cache_is_down(api_client, make_user, caplog):
     assert any("throttle bypassed" in record.message for record in caplog.records)
 
 
-def test_login_is_rate_limited_when_cache_is_healthy(api_client, make_user):
-    """[INT-ERR-05][I02-T01] 超过 30/min 返回 429 与 RATE_LIMITED 信封。"""
-    user = make_user()
-    payload = {"username": user.username, "password": "wrong-password"}
-    codes = [
-        api_client.post(LOGIN_URL, payload, format="json").status_code
-        for _ in range(31)
+def test_login_is_rate_limited_when_cache_is_healthy(api_client):
+    """[INT-ERR-05][I02-T01] 超过 30/min 返回 429 与 RATE_LIMITED 信封。
+
+    每次用不同账号：同一账号会在第 6 次先撞上 ``auth_account`` 5/min
+    （见 ``tests/integration/test_login_throttle.py``），那就测不到 IP 桶了。
+    """
+    responses = [
+        api_client.post(
+            LOGIN_URL, {"username": f"nobody{i:02d}", "password": "wrong-password"}, format="json"
+        )
+        for i in range(31)
     ]
 
-    assert codes[:30] == [401] * 30
-    assert codes[-1] == 429
+    assert [r.status_code for r in responses[:30]] == [401] * 30
+    assert responses[-1].status_code == 429
+    assert responses[-1].json()["error"]["code"] == "RATE_LIMITED"
 
 
 @override_settings(CACHES=BROKEN_CACHES)

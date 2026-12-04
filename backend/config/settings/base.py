@@ -179,6 +179,12 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "common.exceptions.api_exception_handler",
+    # 限流的 IP 识别必须只看「Nginx 追加的那一跳」。不设此项时 DRF 会把整个
+    # X-Forwarded-For 串当标识，而 Nginx 用的是 $proxy_add_x_forwarded_for
+    # （客户端自带值 + 真实 IP），于是客户端改一个伪造前缀就换一个桶，
+    # auth_ip 30/min 形同不存在。生产拓扑固定为「客户端 → Nginx → Gunicorn」，
+    # 所以是 1；若前面再加 CDN/LB 必须同步改成实际层数。
+    "NUM_PROXIES": 1,
     "DEFAULT_THROTTLE_CLASSES": [
         "common.throttling.ResilientScopedRateThrottle",
     ],
