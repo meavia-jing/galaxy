@@ -123,8 +123,11 @@ class ProductImage(models.Model):
         if self.image:
             validate_image_file(self.image)
         validate_image_path(self.path)
+        # 换图时必须刷新 path，否则它仍指向旧文件：前台拿着旧地址显示旧图，
+        # 新文件反而没有任何记录引用（2026-12-05 修，见交接文档 §5.14）。
+        uploaded = bool(self.image) and not getattr(self.image, "_committed", True)
         super().save(*args, **kwargs)
-        if self.image and not self.path:
+        if self.image and (uploaded or not self.path):
             # 文件在 pre_save 阶段才落盘，upload_to 也是那时拼进名字的，
             # 所以地址必须等 super().save() 之后再补；用 update() 避免再次进 save()。
             self.path = "/" + self.image.url.lstrip("/")

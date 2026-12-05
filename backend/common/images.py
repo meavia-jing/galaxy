@@ -10,7 +10,10 @@
 """
 from __future__ import annotations
 
+import io
+
 from django.core.exceptions import ValidationError
+from django.db.models.fields.files import FieldFile
 from PIL import Image, UnidentifiedImageError
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -34,14 +37,38 @@ def _suffix(name: str) -> str:
     return lowered[lowered.rfind("."):] if "." in lowered else ""
 
 
-def _decode(file) -> Image.Image:
-    """把文件完整解码一遍；任何异常都视为「不是有效图片」。"""
+def _read_bytes(file) -> bytes:
+    """读完整个文件并释放句柄。
+
+    对 ``FieldFile`` 说「释放」是真事：它会 ``storage.open()`` 出真实文件句柄
+    并一直持有，Windows 上这个句柄会让后续 ``os.remove`` 报 WinError 32。
+    上传对象（``InMemoryUploadedFile``）不能提前关，否则后面写盘读到空内容。
+    """
     file.seek(0)
-    image = Image.open(file)
+    data = file.read()
+    file.seek(0)
+    # 只有「已落盘」的 FieldFile 才关：它持有 storage.open() 出来的真实句柄。
+    # 上传对象（SimpleUploadedFile）与新赋值给字段的 FieldFile 都还没提交，
+    # 提前关会让随后的写盘读到空内容。
+    if isinstance(file, FieldFile) and file._committed:
+        try:
+            file.close()
+        except (AttributeError, ValueError):  # pragma: no cover - 非常规文件对象
+            pass
+    return data
+
+
+def _decode(data: bytes) -> Image.Image:
+    """把文件完整解码一遍；任何异常都视为「不是有效图片」。
+
+    统一从内存解码（最多 5 MB，已在长度上设了上限），这样校验过程不会在
+    storage 上留下任何句柄。
+    """
+    probe = Image.open(io.BytesIO(data))
     # verify() 只校验结构（截断、伪造尾部），之后这个对象不可再用。
-    image.verify()
-    file.seek(0)
-    return Image.open(file)
+    probe.verify()
+    probe.close()
+    return Image.open(io.BytesIO(data))
 
 
 def validate_image_file(file) -> None:
@@ -59,7 +86,7 @@ def validate_image_file(file) -> None:
         raise ValidationError(f"只支持 {ALLOWED_SUFFIX_LABEL} 格式的图片")
 
     try:
-        image = _decode(file)
+        image = _decode(_read_bytes(file))
     except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
         # 伪造扩展名的脚本/HTML、截断文件、解码炸弹都走这条分支。
         raise ValidationError("文件内容不是有效图片，已拒绝") from None
