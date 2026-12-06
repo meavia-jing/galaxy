@@ -1,41 +1,123 @@
-# Python
+# =========================================================================
+# 云集商城 · 忽略规则
+# -------------------------------------------------------------------------
+# 口径：只让「程序本体」入库 —— 源码、迁移、配置、依赖清单、文档正文。
+# 其余一律视为非程序体并忽略：字节码、缓存、运行产物、过程文件、
+# 测试报告、验证证明、证明截图。
+#
+# 为什么这么严：这些东西都能由命令重新生成，入库只会让 diff 变噪音、
+# 让仓库随着迭代次数线性膨胀，而且很容易随迭代漂移成「看起来像证据、
+# 其实过期」的假结论。
+#
+# 已经入库的证明类文件不会因为这里加了规则就自动消失（git 只对未跟踪
+# 文件生效）。要清理历史得单独 `git rm --cached`，见文末说明。
+# =========================================================================
+
+# ------------------------------------------------------------ 字节码 / 缓存
+# 所有目录层级都忽略，不写死某一层的路径
 __pycache__/
 *.py[cod]
+*$py.class
+*.pyo
+*.pyd
+*.so
+
+# 各类工具的缓存目录（都用 `**/` 前缀，子目录里的同样命中）
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.tox/
+**/.nox/
+**/.ipynb_checkpoints/
+*.egg-info/
+.eggs/
+
+# ---------------------------------------------------------- 覆盖率 / 剖析
+# .coverage 是 SQLite 库，.coverage.* 是并行模式的分片
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+nosetests.xml
+junit*.xml
+*.prof
+
+# ------------------------------------------------------------ Python 虚拟环境
 .venv/
 venv/
+env/
+ENV/
+pip-wheel-metadata/
 
-# Django
+# ------------------------------------------------------------------- Django
 backend/db.sqlite3
+# collectstatic 的产物
 backend/staticfiles/
+# 用户上传的图片等运行期文件
 backend/media/
 backend/.env
 .env
+*.env.local
 
-# Node
-frontend/node_modules/
-frontend/dist/
-npm-debug.log*
-
-# Editor / OS
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-*.log
-
-# MCP 工具产生的临时产物
-.playwright-mcp/
-
-# 测试产物：冒烟/用例 JSON 报告入库留证，覆盖率 XML 与临时输出不入库
-backend/.coverage
-docs/testing/reports/*.xml
-docs/testing/reports/*.txt
-# 例外：I10-T02 的并发回归日志是性能证据（54 passed / 30.44s），入库；perf-tokens.txt 含令牌，仍不入库
-!docs/testing/reports/perf-concurrency.txt
-
-# 数据库备份含真实数据，不入库；发布制品校验清单（docs/releases）要入库
+# 数据库备份含真实数据
 backups/
 
-# Playwright 运行产物
-frontend/e2e/report/
+# ------------------------------------------------------------------ Node / 前端
+frontend/node_modules/
+# vite build 的产物
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Playwright：运行产物与 HTML 报告
 frontend/test-results/
+frontend/e2e/report/
+playwright-report/
+blob-report/
+.playwright-mcp/
+
+# ------------------------------------------------------- 编辑器 / 操作系统
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --------------------------------------------------------------- 日志 / 临时
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+~$*
+
+# =========================================================================
+# 非程序体：测试报告、验证证明、证明图片
+# -------------------------------------------------------------------------
+# 这几条是「停新增」而非「删历史」：已在库里的文件保持原样，只是以后
+# 新跑出来的报告和截图不再进 git。确实需要把某一份随提交留证时，用
+# `git add -f <路径>` 绕过。
+# =========================================================================
+
+# 冒烟 / 用例 / 全量回归的 JSON 报告
+docs/testing/reports/*
+!docs/testing/reports/.gitkeep
+
+# 运行截图与证明图片
+docs/screenshots/*
+!docs/screenshots/.gitkeep
+
+# 验收图册：各迭代 assets 里的界面截图
+docs/acceptance/*/assets/**/*.png
+docs/acceptance/*/assets/**/*.jpg
+docs/acceptance/*/assets/**/*.jpeg
+docs/acceptance/*/assets/**/*.webp
+docs/acceptance/*/assets/**/*.gif
