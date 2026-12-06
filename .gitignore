@@ -101,27 +101,16 @@ desktop.ini
 ~$*
 
 # =========================================================================
-# 非程序体：测试报告、验证证明、证明图片
+# 非程序体：文档、测试报告、验证证明、证明图片
 # -------------------------------------------------------------------------
-# 这几条同时管两头：已入库的在 f0e035e 里移出了索引，今后新产生的也不再
-# 进 git（目录留 .gitkeep 维持结构）。确实需要把某一份随提交留证时，
-# 用 `git add -f <路径>` 强制加入。
+# 整个 docs/ 不入库：里面是迭代计划/交接/验收/报告/截图一类过程性材料，
+# 磁盘上保留（2026-12-06 用 `git rm -r --cached docs` 移出索引，历史提交
+# 未改写，随时可用 git show/checkout 找回）。
+#
+# 注意：scripts/count-progress.py 读的是**仓库根目录**的 迭代计划文档.md，
+# 不在 docs/ 下，所以移出 docs 不影响进度统计；冒烟 SMK-14 的行数扫描
+# 仍会扫到磁盘上的 docs 文件（它们只是不进 git，不是不存在）。
 # =========================================================================
+docs/
 
-# 冒烟 / 用例 / 全量回归的 JSON 报告
-docs/testing/reports/*
-!docs/testing/reports/.gitkeep
-
-# 运行截图与证明图片
-docs/screenshots/*
-!docs/screenshots/.gitkeep
-
-# 验收图册：各迭代 assets 里的界面截图
-docs/acceptance/*/assets/**/*.png
-docs/acceptance/*/assets/**/*.jpg
-docs/acceptance/*/assets/**/*.jpeg
-docs/acceptance/*/assets/**/*.webp
-docs/acceptance/*/assets/**/*.gif
-
-# 作业 / 交付证明截图
-docs/homework/
+# 万一以后要随某个提交留证，用 `git add -f <路径>` 强制加入。
