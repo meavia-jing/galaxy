@@ -1,0 +1,582 @@
+/* =========================================================================
+   云集商城 · 运营后台外观
+   -------------------------------------------------------------------------
+   这个文件只做「覆盖」：Django Admin 的 HTML 结构、类名、JS 行为全部保留，
+   这里通过 CSS 变量 + 少量组件规则把它变成商城自己的视觉语言。
+
+   设计口径与前台 frontend/src/styles.css 对齐：
+     品牌色 #2f6bff / 渐变 #2f6bff → #7aa2ff / 背景 #f6f7fb / 卡片白 + 14px 圆角。
+   刻意只做浅色一套主题（后台是内部工具，单主题更好维护），因此把 Django 自带的
+   auto/dark 变量在全部选择器上压平。
+   ========================================================================= */
+
+/* ------------------------------------------------------------------ 令牌 */
+
+:root,
+:root[data-theme="auto"],
+:root[data-theme="light"],
+:root[data-theme="dark"] {
+  --sh-brand: #2f6bff;
+  --sh-brand-dark: #1f4fd1;
+  --sh-brand-darker: #1740a8;
+  --sh-brand-soft: #eef2ff;
+  --sh-bg: #f6f7fb;
+  --sh-surface: #ffffff;
+  --sh-text: #1b1f27;
+  --sh-muted: #6b7280;
+  --sh-line: #e5e7eb;
+  --sh-radius: 14px;
+  --sh-shadow: 0 6px 24px rgba(20, 30, 60, 0.07);
+  --sh-shadow-sm: 0 1px 2px rgba(20, 30, 60, 0.06);
+  --sh-ok: #12805c;
+  --sh-warn: #b45309;
+  --sh-info: #1d4ed8;
+  --sh-danger: #e5484d;
+
+  color-scheme: light;
+
+  /* --- 压平 Django 自带配色（dark_mode.css 的 html[data-theme] 优先级更低） --- */
+  --primary: var(--sh-brand);
+  --secondary: var(--sh-text);
+  --accent: var(--sh-brand);
+  --primary-fg: #ffffff;
+
+  --body-bg: var(--sh-bg);
+  --body-fg: var(--sh-text);
+  --body-quiet-color: #6b7280;
+  --body-medium-color: #374151;
+  --body-loud-color: var(--sh-text);
+
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --header-color: var(--sh-text);
+  --header-branding-color: var(--sh-text);
+  --header-link-color: var(--sh-text);
+
+  --breadcrumbs-bg: transparent;
+  --breadcrumbs-fg: var(--sh-muted);
+  --breadcrumbs-link-fg: var(--sh-muted);
+
+  --link-fg: var(--sh-brand);
+  --link-hover-color: var(--sh-brand-dark);
+  --link-selected-fg: var(--sh-brand-dark);
+
+  --hairline-color: var(--sh-line);
+  --border-color: #dfe3ea;
+
+  --darkened-bg: #f9fafc;
+  --selected-bg: var(--sh-brand-soft);
+  --selected-row: #eaf0ff;
+
+  --button-bg: var(--sh-brand);
+  --button-hover-bg: var(--sh-brand-dark);
+  --default-button-bg: var(--sh-brand-dark);
+  --default-button-hover-bg: var(--sh-brand-darker);
+  --close-button-bg: #6b7280;
+  --close-button-hover-bg: #4b5563;
+  --delete-button-bg: var(--sh-danger);
+  --delete-button-hover-bg: #c93a3f;
+
+  --object-tools-fg: #ffffff;
+  --object-tools-bg: var(--sh-text);
+  --object-tools-hover-bg: #000000;
+
+  --message-success-bg: #ecfdf5;
+  --message-warning-bg: #fffbeb;
+  --message-error-bg: #fef2f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* 用的是「后写覆盖」而不是更高优先级：本文件在 dark_mode.css 之后加载。 */
+  :root {
+    --body-bg: var(--sh-bg);
+    --body-fg: var(--sh-text);
+    --body-quiet-color: #6b7280;
+    --body-medium-color: #374151;
+    --body-loud-color: var(--sh-text);
+    --header-bg: rgba(255, 255, 255, 0.92);
+    --header-color: var(--sh-text);
+    --header-link-color: var(--sh-text);
+    --hairline-color: var(--sh-line);
+    --border-color: #dfe3ea;
+    --darkened-bg: #f9fafc;
+    --selected-bg: var(--sh-brand-soft);
+    --selected-row: #eaf0ff;
+    --link-fg: var(--sh-brand);
+    --link-hover-color: var(--sh-brand-dark);
+    --breadcrumbs-bg: transparent;
+    --breadcrumbs-fg: var(--sh-muted);
+    --breadcrumbs-link-fg: var(--sh-muted);
+    --message-success-bg: #ecfdf5;
+    --message-warning-bg: #fffbeb;
+    --message-error-bg: #fef2f2;
+    color-scheme: light;
+  }
+}
+
+/* -------------------------------------------------------------- 基础排版 */
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: var(--sh-bg);
+}
+
+a:link,
+a:visited {
+  color: var(--sh-brand);
+}
+
+#container {
+  background: var(--sh-bg);
+}
+
+/* ------------------------------------------------------------------ 顶栏 */
+
+#header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  gap: 28px;
+  min-height: 64px;
+  padding: 0 28px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--sh-line);
+  box-shadow: none;
+  color: var(--sh-text);
+}
+
+#branding {
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* 品牌块：logo 方块 + 两行文字，与前台 .logo 同一套语言 */
+.shop-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.shop-brand:hover {
+  text-decoration: none;
+}
+
+.shop-brand__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2f6bff, #7aa2ff);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(47, 107, 255, 0.35);
+}
+
+.shop-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.shop-brand__text strong {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--sh-text);
+}
+
+.shop-brand__text small {
+  font-size: 11px;
+  letter-spacing: 1.4px;
+  color: var(--sh-muted);
+}
+
+/* 顶栏快捷导航 */
+.shop-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.shop-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.shop-nav__item {
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sh-muted) !important;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.shop-nav__item:hover {
+  background: var(--sh-bg);
+  color: var(--sh-text) !important;
+  text-decoration: none;
+}
+
+.shop-nav__item.is-active {
+  background: var(--sh-brand-soft);
+  color: var(--sh-brand) !important;
+}
+
+#user-tools {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sh-muted);
+  white-space: nowrap;
+}
+
+#user-tools strong,
+#user-tools .shop-user {
+  color: var(--sh-text);
+  font-weight: 600;
+}
+
+#user-tools a,
+#logout-form button {
+  color: var(--sh-muted) !important;
+  border-bottom: 0;
+  font-size: 13px;
+}
+
+#user-tools a:hover,
+#logout-form button:hover {
+  color: var(--sh-brand) !important;
+}
+
+/* 面包屑 */
+.breadcrumbs {
+  padding: 14px 32px 0;
+  font-size: 12.5px;
+  color: var(--sh-muted);
+  background: transparent;
+  border: 0;
+}
+
+.breadcrumbs a {
+  color: var(--sh-muted) !important;
+}
+
+.breadcrumbs a:hover {
+  color: var(--sh-brand) !important;
+}
+
+/* ------------------------------------------------------------- 内容区骨架 */
+
+.main {
+  background: var(--sh-bg);
+}
+
+.content {
+  padding: 20px 32px 48px;
+}
+
+#content {
+  padding: 0;
+}
+
+#content h1 {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--sh-text);
+}
+
+#content h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* 侧边导航（changelist 页左侧） */
+#nav-sidebar {
+  border-right: 1px solid var(--sh-line);
+  background: var(--sh-surface);
+}
+
+#nav-filter {
+  border-radius: 9px;
+}
+
+#nav-sidebar .module th a {
+  color: var(--body-fg);
+}
+
+#nav-sidebar .current-model {
+  background: var(--sh-brand-soft);
+}
+
+#nav-sidebar .current-model th a {
+  color: var(--sh-brand);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ 卡片（module） */
+
+.module {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.module caption,
+.inline-group h2 {
+  padding: 12px 16px;
+  background: var(--sh-surface);
+  color: var(--sh-text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  border-bottom: 1px solid var(--sh-line);
+}
+
+.module table {
+  width: 100%;
+  border: 0;
+}
+
+.module th,
+.module td {
+  border-color: var(--sh-line);
+}
+
+/* -------------------------------------------------------------- 列表表格 */
+
+#changelist {
+  background: transparent;
+}
+
+#changelist .changelist-form-container {
+  min-width: 0;
+}
+
+#result_list {
+  background: var(--sh-surface);
+  border-radius: var(--sh-radius);
+  overflow: hidden;
+  box-shadow: var(--sh-shadow-sm);
+}
+
+#result_list thead th {
+  padding: 10px 12px;
+  background: var(--sh-bg);
+  border-bottom: 1px solid var(--sh-line);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--sh-muted);
+  text-transform: none;
+}
+
+#result_list thead th a:link,
+#result_list thead th a:visited {
+  color: var(--sh-muted);
+}
+
+#result_list tbody tr {
+  background: var(--sh-surface);
+}
+
+#result_list tbody tr:nth-child(even) {
+  background: var(--sh-surface);
+}
+
+#result_list tbody tr:hover {
+  background: #fbfcff;
+}
+
+#result_list tbody tr.selected {
+  background: var(--selected-row);
+}
+
+#result_list td,
+#result_list th {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f2f6;
+  font-size: 13px;
+}
+
+#result_list tbody tr:last-child td,
+#result_list tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+#result_list td a:link,
+#result_list td a:visited {
+  font-weight: 500;
+}
+
+*:focus-visible {
+  outline: 2px solid #c7d2fe;
+  outline-offset: 1px;
+}
+
+/* 过滤器侧栏 */
+#changelist-filter {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+}
+
+#changelist-filter h2 {
+  background: var(--sh-surface);
+  border-bottom: 1px solid var(--sh-line);
+  font-size: 13px;
+  padding: 12px 16px;
+}
+
+#changelist-filter h3 {
+  font-size: 12.5px;
+  color: var(--sh-muted);
+}
+
+/* ------------------------------------------------------------ 按钮与表单 */
+
+.button,
+input[type="submit"],
+input[type="button"],
+.submit-row input,
+a.button {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--sh-brand);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.06s ease;
+}
+
+.button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover,
+.submit-row input:hover,
+a.button:hover {
+  background: var(--sh-brand-dark);
+  color: #fff;
+}
+
+.button.default,
+input[type="submit"].default,
+.submit-row input.default {
+  background: var(--sh-brand-dark);
+}
+
+.button.default:hover,
+input[type="submit"].default:hover {
+  background: var(--sh-brand-darker);
+}
+
+.button[disabled],
+input[type="submit"][disabled] {
+  background: #c3c9d4;
+  cursor: not-allowed;
+}
+
+.submit-row {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+  padding: 14px 16px;
+}
+
+.submit-row a.deletelink,
+.submit-row a.closelink {
+  border-radius: 9px;
+}
+
+.object-tools a,
+.object-tools a:link,
+.object-tools a:visited {
+  border-radius: 9px;
+  font-weight: 500;
+}
+
+input:not([type]),
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+input[type="number"],
+input[type="tel"],
+input[type="search"],
+textarea,
+select,
+.vTextField {
+  background: var(--sh-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: var(--sh-text);
+}
+
+input:not([type]):focus,
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="email"]:focus,
+input[type="url"]:focus,
+input[type="number"]:focus,
+input[type="tel"]:focus,
+input[type="search"]:focus,
+textarea:focus,
+select:focus,
+.vTextField:focus {
+  border-color: var(--sh-brand);
+  box-shadow: 0 0 0 3px rgba(47, 107, 255, 0.15);
+  outline: 0;
+}
+
+.selector select {
+  border-radius: 9px;
+}
+
+/* 提示条 */
+.messagelist li {
+  border-radius: 10px;
+  font-size: 13px;
+  padding: 11px 14px;
+}
+
+.messagelist li.success {
+  border-left: 3px solid var(--sh-ok);
+}
+
+.messagelist li.warning {
+  border-left: 3px solid var(--sh-warn);
+}
+
+.messagelist li.error {
+  border-left: 3px solid var(--sh-danger);
+}
+
+.errornote {
+  border-radius: 10px;
+  border-left: 3px solid var(--sh-danger);
+}
+
+
+/* 首页/登录页/页脚/响应式样式拆到 dashboard.css（同目录，由 base_site.html 一并加载） */
+

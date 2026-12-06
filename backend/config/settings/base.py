@@ -33,7 +33,9 @@ DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # 自定义 AdminSite 子类（外观 + 首页），替代 "django.contrib.admin"；
+    # 注册行为与默认站点完全一致，各 app 的 admin.py 无需改动。
+    "apps.core.apps.ShopAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -160,6 +162,9 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# 后台换皮的静态资源（backend/static/shop-admin/…）。collectstatic 会一并收集，
+# 生产环境不需要额外的 Nginx 配置。
+STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 

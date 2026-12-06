@@ -1,0 +1,66 @@
+{% load i18n static %}<!DOCTYPE html>
+{% comment %}
+  运营后台登录页（独立页面，不继承 base_site，避免出现顶栏和面包屑）。
+
+  仍然由 django.contrib.admin 的 AdminAuthenticationForm + LoginView 驱动：
+  用户名/密码校验、next 跳转、CSRF、错误文案全部沿用默认实现，这里只换外观。
+{% endcomment %}
+<html lang="zh-hans" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="NONE,NOARCHIVE">
+  <title>{% if form.errors %}登录失败 · {% endif %}运营后台 · 云集商城</title>
+  <link rel="stylesheet" href="{% static 'admin/css/base.css' %}">
+  <link rel="stylesheet" href="{% static 'shop-admin/admin.css' %}">
+  <link rel="stylesheet" href="{% static 'shop-admin/pages.css' %}">
+  {{ form.media }}
+</head>
+<body class="shop-login">
+  <div class="shop-login__card">
+    <span class="shop-brand">
+      <span class="shop-brand__mark" aria-hidden="true">云</span>
+      <span class="shop-brand__text">
+        <strong>云集商城</strong>
+        <small>运营后台</small>
+      </span>
+    </span>
+
+    <h1>登录运营后台</h1>
+    <p class="shop-login__lede">仅限商城员工账号。普通用户请前往商城前台登录。</p>
+
+    {% if form.errors and not form.non_field_errors %}
+      <p class="errornote">登录失败，请检查下面的信息。</p>
+    {% endif %}
+    {% for error in form.non_field_errors %}
+      <p class="errornote">{{ error }}</p>
+    {% endfor %}
+    {% if user.is_authenticated %}
+      <p class="errornote">
+        你已用「{{ username }}」登录，但该账号没有后台权限，请换一个员工账号。
+      </p>
+    {% endif %}
+
+    <form action="{{ app_path }}" method="post" id="login-form">
+      {% csrf_token %}
+
+      <div class="shop-field">
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+        {{ form.username }}
+        {{ form.username.errors }}
+      </div>
+
+      <div class="shop-field">
+        <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+        {{ form.password }}
+        {{ form.password.errors }}
+      </div>
+
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="shop-btn shop-btn--primary">登录</button>
+    </form>
+
+    <p class="shop-login__foot">忘记密码请联系系统管理员重置，重置后需要首次登录时修改。</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static log %}
+
+{% comment %}
+  运营后台首页：把 Django 默认的「模型清单」换成运营视角的概览。
+
+  数据来源：
+    * shop_stats —— ShopAdminSite.index() 注入的六个指标（查询失败时为空列表）；
+    * app_list   —— Django 原生给的「有权限访问的模型」清单，权限口径不变；
+    * 最近操作   —— Django 原生的 admin log，按当前用户过滤。
+  所有入口都还是标准的 admin URL，点击后进入的就是原来的 changelist。
+{% endcomment %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/dashboard.css' %}">
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} dashboard shop-dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block content_title %}
+  <div class="shop-hero">
+    <div>
+      <h1>运营概览</h1>
+      <p>{% now "Y年n月j日" %} · 欢迎回来，{{ user.get_short_name|default:user.get_username }}</p>
+    </div>
+  </div>
+{% endblock %}
+
+{% block content %}
+  {% if shop_stats %}
+    <section class="shop-stats" aria-label="关键指标">
+      {% for card in shop_stats %}
+        {% if card.url %}
+          <a class="shop-stat shop-stat--{{ card.tone }}" href="{{ card.url }}">
+            <span class="shop-stat__label">{{ card.label }}</span>
+            <strong class="shop-stat__value">{{ card.value }}</strong>
+            <span class="shop-stat__hint">{{ card.hint }}</span>
+          </a>
+        {% else %}
+          <div class="shop-stat shop-stat--{{ card.tone }}">
+            <span class="shop-stat__label">{{ card.label }}</span>
+            <strong class="shop-stat__value">{{ card.value }}</strong>
+            <span class="shop-stat__hint">{{ card.hint }}</span>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <h2 class="shop-section-title">管理入口</h2>
+  <div class="shop-apps">
+    {% for app in shop_apps %}
+      <section class="shop-app">
+        <h3 class="shop-app__title">{{ app.name }}</h3>
+        <ul class="shop-app__list">
+          {% for model in app.models %}
+            <li class="shop-app__item">
+              {% if model.admin_url %}
+                <a class="shop-app__link" href="{{ model.admin_url }}">{{ model.name }}</a>
+              {% else %}
+                <span class="shop-app__link shop-app__link--plain">{{ model.name }}</span>
+              {% endif %}
+              {% if model.add_url %}
+                <a class="shop-app__add" href="{{ model.add_url }}"
+                   title="新增{{ model.name }}" aria-label="新增{{ model.name }}">＋</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% empty %}
+      <p class="shop-recent__empty">当前账号还没有可管理的模块，请联系管理员分配后台权限。</p>
+    {% endfor %}
+  </div>
+
+  <h2 class="shop-section-title">最近操作</h2>
+  {% get_admin_log 8 as admin_log for_user user %}
+  <div class="shop-recent">
+    {% if not admin_log %}
+      <p class="shop-recent__empty">暂时没有操作记录。新增、修改、删除都会记录在这里。</p>
+    {% else %}
+      <ul>
+        {% for entry in admin_log %}
+          <li>
+            {% if entry.is_addition %}
+              <span class="shop-recent__tag shop-recent__tag--add">新增</span>
+            {% elif entry.is_deletion %}
+              <span class="shop-recent__tag shop-recent__tag--delete">删除</span>
+            {% else %}
+              <span class="shop-recent__tag">修改</span>
+            {% endif %}
+            <span class="shop-recent__what">
+              {% if entry.is_deletion or not entry.get_admin_url %}
+                {{ entry.object_repr }}
+              {% else %}
+                <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+              {% endif %}
+            </span>
+            <span class="shop-recent__meta">
+              {% if entry.content_type %}{{ entry.content_type.name }} · {% endif %}{{ entry.action_time|date:"m-d H:i" }}
+            </span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+{% endblock %}

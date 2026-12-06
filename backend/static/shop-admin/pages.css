@@ -1,0 +1,460 @@
+/* =========================================================================
+   云集商城 · 运营后台：首页、登录页、页脚与响应式
+   -------------------------------------------------------------------------
+   从 admin.css 拆出，避免单文件超过架构 5.4 的 500 行上限。
+   令牌与基础组件仍定义在 admin.css，本文件只依赖那些变量。
+   ======================================================================== */
+
+/* ------------------------------------------------------ 首页：运营概览 */
+
+.shop-dashboard .content {
+  padding-top: 24px;
+}
+
+.shop-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.shop-hero h1 {
+  margin: 0 0 6px !important;
+  font-size: 26px !important;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.shop-hero p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--sh-muted);
+}
+
+/* 指标卡 */
+.shop-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 34px;
+}
+
+.shop-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px 15px;
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease,
+    border-color 0.12s ease;
+}
+
+a.shop-stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sh-shadow);
+  border-color: #d9e2ff;
+  text-decoration: none;
+}
+
+.shop-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+  background: #cbd5e1;
+}
+
+.shop-stat--brand::before {
+  background: var(--sh-brand);
+}
+
+.shop-stat--info::before {
+  background: var(--sh-info);
+}
+
+.shop-stat--warn::before {
+  background: #f59e0b;
+}
+
+.shop-stat--ok::before {
+  background: var(--sh-ok);
+}
+
+.shop-stat__label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sh-muted);
+  letter-spacing: 0.2px;
+}
+
+.shop-stat__value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--sh-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-stat__hint {
+  font-size: 12px;
+  color: var(--sh-muted);
+}
+
+/* 分区标题 */
+.shop-section-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--sh-muted);
+  text-transform: uppercase;
+}
+
+/* 管理入口：模块卡片网格 */
+.shop-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin-bottom: 34px;
+}
+
+.shop-app {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+  overflow: hidden;
+}
+
+.shop-app__title {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--sh-bg);
+  border-bottom: 1px solid var(--sh-line);
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.6px;
+  color: var(--sh-muted);
+  text-transform: uppercase;
+}
+
+.shop-app__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shop-app__item {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+.shop-app__item:last-child {
+  border-bottom: 0;
+}
+
+.shop-app__link {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 4px 10px 16px;
+  color: var(--sh-text);
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.shop-app__link:hover {
+  color: var(--sh-brand);
+  text-decoration: none;
+}
+
+.shop-app__link--plain {
+  color: var(--sh-muted);
+  cursor: default;
+}
+
+/* 行尾的「新增」小按钮，平时淡出，hover 才明显 */
+.shop-app__add {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1;
+  color: #b9c0cc !important;
+  opacity: 0;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.shop-app__item:hover .shop-app__add {
+  opacity: 1;
+}
+
+.shop-app__add:hover {
+  background: var(--sh-brand-soft);
+  color: var(--sh-brand) !important;
+  text-decoration: none;
+}
+
+@media (hover: none) {
+  .shop-app__add {
+    opacity: 1;
+  }
+}
+
+/* 最近操作 */
+.shop-recent {
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: var(--sh-radius);
+  box-shadow: var(--sh-shadow-sm);
+  overflow: hidden;
+}
+
+.shop-recent__empty {
+  padding: 18px 20px;
+  color: var(--sh-muted);
+  font-size: 13px;
+}
+
+.shop-recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.shop-recent li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 20px;
+  border-bottom: 1px solid #f0f2f6;
+  font-size: 13px;
+}
+
+.shop-recent li:last-child {
+  border-bottom: 0;
+}
+
+.shop-recent__tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--sh-brand-soft);
+  color: var(--sh-brand);
+}
+
+.shop-recent__tag--add {
+  background: #ecfdf5;
+  color: var(--sh-ok);
+}
+
+.shop-recent__tag--delete {
+  background: #fef2f2;
+  color: var(--sh-danger);
+}
+
+.shop-recent__what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shop-recent__meta {
+  margin-left: auto;
+  color: var(--sh-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ 登录页 */
+
+.shop-login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 32px 20px;
+  background:
+    radial-gradient(1100px 520px at 12% -10%, #e8eeff 0%, rgba(232, 238, 255, 0) 60%),
+    radial-gradient(900px 460px at 100% 110%, #eaf1ff 0%, rgba(234, 241, 255, 0) 55%),
+    var(--sh-bg);
+}
+
+.shop-login__card {
+  width: min(420px, 100%);
+  padding: 34px 34px 26px;
+  background: var(--sh-surface);
+  border: 1px solid var(--sh-line);
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(20, 30, 60, 0.1);
+}
+
+.shop-login__card .shop-brand {
+  margin-bottom: 26px;
+}
+
+.shop-login__card h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--sh-text);
+}
+
+.shop-login__lede {
+  margin: 0 0 22px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sh-muted);
+}
+
+.shop-field {
+  margin-bottom: 16px;
+}
+
+.shop-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sh-text);
+}
+
+.shop-field input {
+  width: 100%;
+  padding: 10px 12px !important;
+  font-size: 14px;
+  border-radius: 10px !important;
+}
+
+.shop-field .errorlist {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sh-danger);
+  font-size: 12.5px;
+}
+
+.shop-btn {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shop-btn--primary {
+  background: linear-gradient(135deg, #2f6bff, #4d84ff);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(47, 107, 255, 0.28);
+}
+
+.shop-btn--primary:hover {
+  background: linear-gradient(135deg, #1f4fd1, #3f76f5);
+}
+
+.shop-login__foot {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--sh-line);
+  font-size: 12px;
+  color: var(--sh-muted);
+  text-align: center;
+}
+
+.shop-login .errornote {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  background: var(--message-error-bg);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------------ 页脚 */
+
+#footer {
+  padding: 0 0 28px;
+  color: var(--sh-muted);
+}
+
+.shop-footer {
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.3px;
+  color: #9aa2b1;
+}
+
+/* ------------------------------------------------------------ 响应式 */
+
+@media (max-width: 1024px) {
+  .shop-nav {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  #header {
+    padding: 0 16px;
+    min-height: 58px;
+  }
+
+  .content {
+    padding: 16px 16px 40px;
+  }
+
+  .breadcrumbs {
+    padding: 12px 16px 0;
+  }
+
+  #user-tools {
+    font-size: 12px;
+  }
+
+  .shop-brand__text small {
+    display: none;
+  }
+
+  .shop-stats {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+
+  .shop-apps {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 打印：去掉壳，只留表格 */
+@media print {
+  #header,
+  #footer,
+  .shop-nav,
+  #nav-sidebar,
+  .shop-stats {
+    display: none !important;
+  }
+
+  .content {
+    padding: 0;
+  }
+}

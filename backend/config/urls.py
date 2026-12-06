@@ -5,9 +5,8 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
-admin.site.site_header = "在线商城 后台管理"
-admin.site.site_title = "在线商城后台"
-admin.site.index_title = "运营管理"
+# 站点标题/首页模板在 apps.core.admin_site.ShopAdminSite 里定义，
+# 这里不再重复设置，避免两处口径不一致。
 
 api_v1 = [
     path("auth/", include("apps.accounts.urls")),

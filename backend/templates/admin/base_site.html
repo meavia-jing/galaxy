@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% comment %}
+  全站后台外壳（顶栏品牌 + 快捷导航 + 页脚）。
+  只覆盖 base.html 的既有 block，不新增结构，因此所有 Django Admin 页面
+  （changelist / change_form / 内联 / 弹窗 / 动作确认页）都会套上这套外观。
+{% endcomment %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'shop-admin/admin.css' %}">
+  <link rel="stylesheet" href="{% static 'shop-admin/pages.css' %}">
+{% endblock %}
+
+{% block branding %}
+  <a class="shop-brand" href="{% url 'admin:index' %}" title="返回运营概览">
+    <span class="shop-brand__mark" aria-hidden="true">云</span>
+    <span class="shop-brand__text">
+      <strong>云集商城</strong>
+      <small>运营后台</small>
+    </span>
+  </a>
+{% endblock %}
+
+{% block nav-global %}
+  {% if shop_nav %}
+    <nav class="shop-nav" aria-label="后台快捷导航">
+      {% for item in shop_nav %}
+        <a class="shop-nav__item{% if request.path == item.url %} is-active{% endif %}"
+           href="{{ item.url }}">{{ item.label }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endblock %}
+
+{% block welcome-msg %}
+  <span class="shop-user">{{ user.get_short_name|default:user.get_username }}</span>
+{% endblock %}
+
+{% block userlinks %}
+  {% if site_url %}<a href="{{ site_url }}">前台首页</a> / {% endif %}
+  {% if user.has_usable_password %}
+    <a href="{% url 'admin:password_change' %}">修改密码</a> /
+  {% endif %}
+  <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}
+    <button type="submit">退出</button>
+  </form>
+{% endblock %}
+
+{% block footer %}
+  <div class="shop-footer">云集商城 · 运营后台　|　支付为模拟支付，不发生任何真实资金交易</div>
+{% endblock %}
