@@ -121,3 +121,6 @@ docs/acceptance/*/assets/**/*.jpg
 docs/acceptance/*/assets/**/*.jpeg
 docs/acceptance/*/assets/**/*.webp
 docs/acceptance/*/assets/**/*.gif
+
+# 作业 / 交付证明截图
+docs/homework/
