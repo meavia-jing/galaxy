@@ -48,6 +48,8 @@ junit*.xml
 venv/
 env/
 ENV/
+# install/env 只是部署模板目录（不含真实密钥），从 ENV/ 规则中排除。
+!install/env/
 pip-wheel-metadata/
 
 # ------------------------------------------------------------------- Django
@@ -115,5 +117,8 @@ docs/
 
 # 部署密钥对（galaxy.key / galaxy.pem）：属敏感材料，即使将来 docs/ 恢复入库也必须保持忽略。
 docs/kubeset.cn/
+
+# 本地临时提示词，不入库。
+docs/promt.txt
 
 # 万一以后要随某个提交留证，用 `git add -f <路径>` 强制加入。

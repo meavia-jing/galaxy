@@ -170,7 +170,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # 生产环境不需要额外的 Nginx 配置。
 STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# 生产把上传目录放在运行态代码之外（/var/data/galaxy），用 MEDIA_ROOT 覆盖。
+MEDIA_ROOT = Path(env("MEDIA_ROOT", str(BASE_DIR / "media")))
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

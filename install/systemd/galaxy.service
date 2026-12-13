@@ -1,0 +1,25 @@
+[Unit]
+Description=Galaxy 商城（Gunicorn）
+Documentation=file:///var/opt/galaxy/install/README.md
+After=network.target mariadb.service redis-server.service
+Wants=mariadb.service redis-server.service
+
+[Service]
+User=galaxy
+Group=galaxy
+WorkingDirectory=/var/opt/galaxy/backend
+EnvironmentFile=/etc/galaxy/galaxy.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/var/opt/galaxy/venv/bin/gunicorn config.wsgi:application \
+  --bind 127.0.0.1:8000 --workers 3 --timeout 60 \
+  --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+
+# 最小权限：不获取新权限、使用私有 /tmp
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
