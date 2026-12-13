@@ -75,7 +75,8 @@ API_HEADERS=$("${CURL[@]}" -I "$BASE/api/v1/products/")
 printf '%s' "$API_HEADERS" | grep -qi "Content-Security-Policy:.*default-src 'none'" \
   && p "API CSP default-src 'none'" || f "API 缺少 default-src 'none' 的 CSP"
 SERVER_HDR=$(printf '%s' "$HEADERS" | grep -i '^Server:' | head -1 | tr -d '\r')
-printf '%s' "$SERVER_HDR" | grep -Eq '^Server: nginx$' \
+# HTTP/2 下响应头名是小写（server: nginx），比较时必须忽略大小写。
+printf '%s' "$SERVER_HDR" | grep -Eiq '^server: nginx$' \
   && p "Server 头不含版本号（$SERVER_HDR）" || f "Server 头异常：$SERVER_HDR"
 
 head2 "4 明文跳转与证书"

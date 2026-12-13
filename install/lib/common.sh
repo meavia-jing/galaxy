@@ -68,9 +68,10 @@ ensure_env_file() {
     ok "复用已有环境文件 $ENV_FILE"
     return 0
   fi
-  local secret dbpass
+  local secret dbpass prev_umask
   secret=$(openssl rand -base64 48 | tr -d '\n')
   dbpass=$(openssl rand -hex 16)
+  prev_umask=$(umask)
   umask 077
   cat > "$ENV_FILE" <<ENV
 DJANGO_SETTINGS_MODULE=config.settings.production
@@ -92,6 +93,7 @@ CSRF_TRUSTED_ORIGINS=https://$DOMAIN
 SECURE_SSL_REDIRECT=true
 MEDIA_ROOT=$DATA_DIR
 ENV
+  umask "$prev_umask"
   chown "$APP_USER:$APP_GROUP" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   ok "已生成环境文件 $ENV_FILE（含随机密钥，权限 600）"
@@ -164,6 +166,10 @@ python_setup() {
   [ -x "$RUN_DIR/venv/bin/python" ] || python3.12 -m venv "$RUN_DIR/venv"
   "$RUN_DIR/venv/bin/pip" install -q --upgrade pip
   "$RUN_DIR/venv/bin/pip" install -q -r "$RUN_DIR/backend/requirements.txt"
+  # root 创建的 venv 默认属主是 root，Gunicorn 以 galaxy 运行会 203/EXEC；
+  # 同时把目录补成可遍历，避免 umask 收紧时出现 700。
+  chown -R "$APP_USER:$APP_GROUP" "$RUN_DIR/venv"
+  chmod -R u+rwX,go+rX "$RUN_DIR/venv"
   ok "Python 依赖就绪：$("$RUN_DIR/venv/bin/python" -V 2>&1)"
 }
 
@@ -171,6 +177,8 @@ frontend_build() {
   require_cmd npm
   ( cd "$RUN_DIR/frontend" && npm ci --silent && npm run build --silent )
   [ -f "$RUN_DIR/frontend/dist/index.html" ] || die "前端构建产物缺失：$RUN_DIR/frontend/dist/index.html"
+  chown -R "$APP_USER:$APP_GROUP" "$RUN_DIR/frontend/dist"
+  chmod -R u+rwX,go+rX "$RUN_DIR/frontend/dist"
   ok "前端已构建：$RUN_DIR/frontend/dist"
 }
 
@@ -180,6 +188,8 @@ django_setup() {
     && "$RUN_DIR/venv/bin/python" manage.py migrate --noinput \
     && "$RUN_DIR/venv/bin/python" manage.py collectstatic --noinput \
     && "$RUN_DIR/venv/bin/python" manage.py check --deploy )
+  chown -R "$APP_USER:$APP_GROUP" "$RUN_DIR/backend/staticfiles"
+  chmod -R u+rwX,go+rX "$RUN_DIR/backend/staticfiles"
   ok "迁移、静态文件与部署检查通过"
 }
 
@@ -259,6 +269,7 @@ u.set_password('$password')
 u.save()
 print('created')
 " >/dev/null )
+  prev_umask=$(umask)
   umask 077
   cat > /root/galaxy-admin-initial.txt <<TXT
 管理员用户名：$ADMIN_USERNAME
@@ -266,16 +277,23 @@ print('created')
 说明：首次部署生成，请登录后立即修改；改密命令：
   cd $RUN_DIR/backend && $RUN_DIR/venv/bin/python manage.py changepassword $ADMIN_USERNAME
 TXT
+  umask "$prev_umask"
   chmod 600 /root/galaxy-admin-initial.txt
   ok "已创建管理员 $ADMIN_USERNAME（密码见 /root/galaxy-admin-initial.txt）"
 }
 
 health_check() {
   local i code
+  # 生产配置强制 HTTPS：直连 127.0.0.1:8000 必须带上 Nginx 的转发头，
+  # 否则 SECURE_SSL_REDIRECT 会把探针 301 到 https，脚本误判为未就绪。
   for i in $(seq 1 60); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://$GUNICORN_HOST:$GUNICORN_PORT/health/live/" || true)
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 \
+      -H 'X-Forwarded-Proto: https' \
+      "http://$GUNICORN_HOST:$GUNICORN_PORT/health/live/" || true)
     [ "$code" = "200" ] || { sleep 1; continue; }
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$GUNICORN_HOST:$GUNICORN_PORT/health/ready/" || true)
+    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+      -H 'X-Forwarded-Proto: https' \
+      "http://$GUNICORN_HOST:$GUNICORN_PORT/health/ready/" || true)
     [ "$code" = "200" ] && { ok "健康检查通过（live/ready = 200）"; return 0; }
     sleep 1
   done
