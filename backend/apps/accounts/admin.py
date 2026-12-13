@@ -112,7 +112,10 @@ class AuditLogAdmin(admin.ModelAdmin):
         return False
 
     def has_view_permission(self, request, obj=None):
-        return True
+        # 审计日志含全站操作轨迹，只给管理员/超级管理员；
+        # 运营即使 is_staff=True 也不能通过直接 URL 读取。
+        user = getattr(request, "user", None)
+        return bool(user and getattr(user, "is_staff_allowed", False))
 
 
 @admin.register(Address)

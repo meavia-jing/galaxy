@@ -33,4 +33,4 @@ Start-Process -FilePath 'npm.cmd' -ArgumentList 'run', 'dev' -WorkingDirectory "
 Write-Host ''
 Write-Host '前台：http://127.0.0.1:5173'
 Write-Host '后台：http://127.0.0.1:8000/admin/'
-Write-Host 'API 文档：http://127.0.0.1:8000/api/docs/'
+Write-Host 'API 文档：http://127.0.0.1:8000/api/docs/（需先登录 /admin/）'

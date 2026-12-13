@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>接口地址不可直接访问</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f5f7fb;
+        color: #1f2937;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 520px;
+        padding: 36px;
+        text-align: center;
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 16px 48px rgba(15, 23, 42, 0.08);
+      }
+      .code {
+        font-size: 56px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0.08em;
+        color: #2563eb;
+      }
+      h1 { margin: 12px 0 14px; font-size: 22px; }
+      p { margin: 0 0 12px; line-height: 1.8; color: #4b5563; }
+      .meta { font-size: 13px; color: #9ca3af; }
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: #f3f4f6;
+        color: #374151;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .btn {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 10px 24px;
+        border-radius: 999px;
+        background: #2563eb;
+        color: #fff;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="code">403</div>
+      <h1>这里不是商城页面入口</h1>
+      <p>该地址是商城接口，不接受浏览器直接访问。请通过商城页面进行操作。</p>
+      <p class="meta">请求编号：<code>{{ request_id }}</code></p>
+      <a class="btn" href="/">返回商城首页</a>
+    </main>
+  </body>
+</html>

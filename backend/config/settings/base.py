@@ -59,6 +59,9 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # 放在最外层：任何路径的最终响应（含中间件短路与异常兜底）都补齐安全头；
+    # 已带 CSP 的响应（如浏览器直访拒绝页）不会被覆盖。
+    "common.middleware.SecurityHeadersMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -68,6 +71,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "common.middleware.RequestIDMiddleware",
+    "common.middleware.BrowserAPIGuardMiddleware",
     "common.middleware.EnvelopeErrorMiddleware",
 ]
 
@@ -174,8 +178,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "common.authentication.DatabaseBackedJWTAuthentication",
     ],
+    # 默认拒绝：新增接口漏写 permission_classes 时按登录用户处理；
+    # 公开端点必须在视图上显式声明 AllowAny（见 test_route_permissions.py）。
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
+        "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_RENDERER_CLASSES": [
         "common.renderers.EnvelopeJSONRenderer",

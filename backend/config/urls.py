@@ -3,7 +3,8 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from apps.core.docs import StaffSchemaView, StaffSwaggerView
 
 # 站点标题/首页模板在 apps.core.admin_site.ShopAdminSite 里定义，
 # 这里不再重复设置，避免两处口径不一致。
@@ -27,10 +28,10 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", include("apps.core.urls")),
     path("api/v1/", include(api_v1)),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/schema/", StaffSchemaView.as_view(), name="schema"),
     path(
         "api/docs/",
-        SpectacularSwaggerView.as_view(url_name="schema"),
+        StaffSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
 ]

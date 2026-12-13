@@ -21,6 +21,8 @@ param(
     [string]$WebBase = "http://127.0.0.1:5173",
     [string]$Username = "demo",
     [string]$Password = "ShopDemo2026",
+    [string]$AdminUsername = "admin",
+    [string]$AdminPassword = "ShopAdmin2026",
     [string]$ReportDir = "",
     [switch]$NoWeb
 )
@@ -289,9 +291,22 @@ Invoke-Check "SMK-06" "GET /health/ready/ 数据库与缓存" {
     }
 }
 
-Invoke-Check "SMK-07" "GET /api/docs/ Swagger" {
-    $r = Send-Request -Url "$ApiBase/api/docs/"
-    @{ ok = ($r.Status -eq 200); detail = "HTTP $($r.Status)" }
+Invoke-Check "SMK-07" "GET /api/docs/ 仅员工可见" {
+    $anon = Send-Request -Url "$ApiBase/api/docs/"
+    $login = Send-Request -Method POST -Url "$ApiBase/api/v1/auth/login/" -Body @{
+        username = $AdminUsername
+        password = $AdminPassword
+    }
+    $token = if ($login.Json.data) { $login.Json.data.access } else { $null }
+    $authed = if ($token) {
+        Send-Request -Url "$ApiBase/api/docs/" -Headers @{ Authorization = "Bearer $token" }
+    } else {
+        [pscustomobject]@{ Status = 0; Json = $null; Text = "admin 登录失败" }
+    }
+    @{
+        ok     = ($anon.Status -in 401, 403) -and ($authed.Status -eq 200)
+        detail = "匿名 HTTP $($anon.Status) / 员工 HTTP $($authed.Status)"
+    }
 }
 
 # --- SMK-08 登录 ------------------------------------------------------------

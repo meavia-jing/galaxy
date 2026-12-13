@@ -97,6 +97,11 @@ async function strangerPage(browser: Browser): Promise<Page> {
 }
 
 test.describe('客服对话', () => {
+  // 本用例串联注册、建地址、下单、客服领取、两次 20 秒轮询与通知消费，
+  // 40 秒全局超时在机器负载高时会在最后一步「他人 404」前耗尽（实测 42.5s）。
+  // 仅放宽本条用例的墙钟上限，不减任何等待与断言。
+  test.setTimeout(120_000)
+
   test(
     '[E2E-16][I09-T04] 发起会话 → 客服领取回复 → 用户收到通知 → 关闭 → 他人 404',
     async ({ page, browser }) => {
